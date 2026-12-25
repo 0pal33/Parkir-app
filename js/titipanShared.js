@@ -118,7 +118,9 @@ formatHari(dateString){
     return false
   }
 
-  return await Auth.isAdmin()
+  // Dalam modul titipan, tampilan pengelolaan bisnis tersedia
+  // untuk Admin dan Owner. Pengaturan keamanan tetap Admin-only.
+  return await Auth.isBusinessManager()
 },
 
   uid(){

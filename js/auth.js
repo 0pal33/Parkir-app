@@ -145,7 +145,28 @@ window.Auth = {
 
 
   /* =======================================================
+     IS OWNER
+     Owner boleh mengelola operasional, tetapi bukan keamanan.
+     ======================================================= */
+  async isOwner(){
+    const profile = await this.getProfile()
+    return profile?.role === "owner"
+  },
+
+
+  /* =======================================================
+     IS BUSINESS MANAGER
+     Admin + Owner. Tidak memberikan akses pengaturan keamanan.
+     ======================================================= */
+  async isBusinessManager(){
+    const profile = await this.getProfile()
+    return profile?.role === "admin" || profile?.role === "owner"
+  },
+
+
+  /* =======================================================
      IS PETUGAS
+     Akun login untuk fitur petugas yang akan dikembangkan.
      ======================================================= */
   async isPetugas(){
 
@@ -261,13 +282,40 @@ window.Auth = {
 
 
   /* =======================================================
-     REQUIRE ADMIN
-     Shortcut:
+     REQUIRE BUSINESS MANAGER
+     Admin dan Owner boleh membuka halaman operasional.
+     Pengaturan keamanan tetap khusus Admin.
+     ======================================================= */
+  async requireBusinessManager(){
+    const session = await this.getSession()
+    if(!session){
+      window.location.replace("index.html")
+      return false
+    }
 
-     await Auth.requireAdmin()
+    const profile = await this.getProfile()
+    if(!profile){
+      console.warn("Akses ditolak: profile tidak ditemukan")
+      await this.logout(false)
+      window.location.replace("index.html")
+      return false
+    }
+
+    if(profile.role !== "admin" && profile.role !== "owner"){
+      alert("Halaman ini hanya dapat diakses Admin atau Owner.")
+      window.location.replace("index.html")
+      return false
+    }
+
+    return true
+  },
+
+
+  /* =======================================================
+     REQUIRE ADMIN
+     Khusus pengaturan keamanan dan kontrol sistem.
      ======================================================= */
   async requireAdmin(){
-
     return await this.requireRole("admin")
   },
 

@@ -37,10 +37,10 @@ if(!powerBtn) return
 let current = await Auth.getCurrent()
 
 let isLoggedIn = !!current.user
-let isAdmin = current.profile?.role === "admin"
+let isBusinessManager = ["admin", "owner"].includes(current.profile?.role)
 
 
-if(isAdmin){
+if(isBusinessManager){
 
 if(dash) dash.style.display="flex"
 
@@ -80,7 +80,7 @@ hideAll()
    CEK ROLE DARI SUPABASE
    ========================================================= */
 
-let isAdmin = await Auth.isAdmin()
+let isBusinessManager = await Auth.isBusinessManager()
 
 
 let html = `
@@ -90,7 +90,7 @@ let html = `
 `
 
 
-if(isAdmin){
+if(isBusinessManager){
 
 html += `<button class="blue" onclick="goStok()">Stok Barang</button>`
 
