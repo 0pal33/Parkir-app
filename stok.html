@@ -308,7 +308,7 @@ opacity:0.3;
 <script>
 document.addEventListener("DOMContentLoaded", async ()=>{
 
-const allowed = await Auth.requireAdmin()
+const allowed = await Auth.requireBusinessManager()
 
 if(!allowed){
   return

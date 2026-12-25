@@ -80,7 +80,7 @@ body{
 <script>
 (async function(){
 
-  const allowed = await Auth.requireAdmin()
+  const allowed = await Auth.requireBusinessManager()
 
   if(!allowed){
     return
