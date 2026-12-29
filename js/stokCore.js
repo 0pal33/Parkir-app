@@ -43,6 +43,8 @@ a.getDate()===b.getDate()
 
 async loadData(skipNonStokReset=false){
 
+this.loadOrder()
+
 const {data,error}=await window.supabaseClient
 .from("stok_barang")
 .select("*")
