@@ -204,14 +204,34 @@ resolveImageSrc(pathOrBase64, fallback = ""){
 },
 
 async uploadDataUrlToStorage(dataUrl, folder){
-  if(!dataUrl || !dataUrl.startsWith("data:image/")){
-    return null
+  if(!dataUrl || typeof dataUrl !== "string"){
+    throw new Error("Foto tidak valid")
+  }
+
+  // Hanya izinkan format raster yang dihasilkan kamera.
+  // SVG ditolak agar tidak ada konten aktif yang masuk ke Storage.
+  if(!/^data:image\/(jpeg|png|webp);base64,/i.test(dataUrl)){
+    throw new Error("Format foto harus JPEG, PNG, atau WebP")
   }
 
   const res = await fetch(dataUrl)
   const blob = await res.blob()
-  const mime = blob.type || "image/jpeg"
-  const ext = mime.split("/")[1] || "jpg"
+  const allowedTypes = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp"
+  }
+  const ext = allowedTypes[blob.type]
+
+  if(!ext){
+    throw new Error("Tipe file foto tidak diizinkan")
+  }
+
+  // Batasi ukuran agar unggahan tidak membebani Storage dan jaringan.
+  const maxBytes = 10 * 1024 * 1024
+  if(blob.size <= 0 || blob.size > maxBytes){
+    throw new Error("Ukuran foto maksimal 10 MB")
+  }
 
   const path = `${folder}/${Date.now()}-${TitipanShared.uid()}.${ext}`
 
@@ -219,7 +239,7 @@ async uploadDataUrlToStorage(dataUrl, folder){
     .storage
     .from("titipan-images")
     .upload(path, blob, {
-      contentType: mime,
+      contentType: blob.type,
       upsert: false
     })
 
