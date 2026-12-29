@@ -185,7 +185,7 @@ function renderBreakdown(){
         text-align:center;
         font-weight:bold;
         margin-bottom:8px">
-          Stok
+          Penjualan Stok
         </div>
 
         Item:
@@ -280,7 +280,7 @@ function renderBreakdown(){
         text-align:center;
         font-weight:bold;
         margin-bottom:8px">
-          Stok
+          Penjualan Stok
         </div>
 
         Item:
