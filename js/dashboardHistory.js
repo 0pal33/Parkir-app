@@ -320,7 +320,7 @@ async function showDashboardHistory(type){
       nama_item_snapshot,
       nama_penitip_snapshot
     `)
-    .eq("jenis","ambil")
+    .eq("jenis", type==="titipan-income" ? "masuk" : "ambil")
     .gte("created_at", startISO)
     .lte("created_at", endISO)
     .order("created_at",{
