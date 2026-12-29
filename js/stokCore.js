@@ -506,7 +506,7 @@ html+=`
 </td>
 
 <td style="text-align:left">
-${i.nama_item}
+${StokShared.escapeHtml(i.nama_item)}
 </td>
 
 <td>
@@ -635,7 +635,7 @@ html+=`
 <div class="item">
 
 <div style="flex:1">
-<div class="nama">${i.nama}</div>
+<div class="nama">${StokShared.escapeHtml(i.nama)}</div>
 </div>
 
 <input class="smallInput" id="restok_${idx}" value="${i.qty}">
