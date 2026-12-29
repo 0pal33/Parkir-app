@@ -152,6 +152,11 @@ formatHari(dateString){
       .replace(/\r/g, " ")
   },
 
+  // Konteks inline JavaScript di dalam atribut HTML.
+  escapeJsAttr(str){
+    return TitipanShared.escapeHtml(TitipanShared.escapeJs(str))
+  },
+
   normalizeText(str){
     return String(str || "")
       .trim()
