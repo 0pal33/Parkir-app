@@ -1044,15 +1044,16 @@ window.TitipanCore = {
     draft.committing = true
 
     try {
-      let fotoBuktiPath = null
-
-      if (draft.foto_bukti) {
-        fotoBuktiPath =
+      // Pertahankan path foto bukti pada draft agar retry memakai
+      // path identik dan lolos pemeriksaan idempotensi RPC.
+      if (!draft.foto_bukti_path && draft.foto_bukti) {
+        draft.foto_bukti_path =
           await TitipanShared.uploadDataUrlToStorage(
             draft.foto_bukti,
             `titipan/${draft.session_id}/bukti`
           )
       }
+      const fotoBuktiPath = draft.foto_bukti_path || null
 
       const items = draft.items.map(row => ({
         item_id: row.item_id,
