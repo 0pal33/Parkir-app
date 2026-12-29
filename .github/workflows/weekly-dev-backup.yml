@@ -24,12 +24,13 @@ jobs:
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
       ARCHIVE_FROM_EMAIL: ${{ secrets.ARCHIVE_FROM_EMAIL }}
       ARCHIVE_TO_EMAIL: ${{ secrets.ARCHIVE_TO_EMAIL }}
+      BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
     steps:
       - name: Validate required secrets
         shell: bash
         run: |
           set -euo pipefail
-          for key in SUPABASE_DB_URL SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY RESEND_API_KEY ARCHIVE_FROM_EMAIL ARCHIVE_TO_EMAIL; do
+          for key in SUPABASE_DB_URL SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY RESEND_API_KEY ARCHIVE_FROM_EMAIL ARCHIVE_TO_EMAIL BACKUP_ENCRYPTION_PASSPHRASE; do
             if [ -z "${!key:-}" ]; then
               echo "::error::Missing GitHub Actions secret: $key"
               exit 1
@@ -59,15 +60,24 @@ jobs:
           Auth provider settings, project secrets, API keys, or platform-level settings.
           Keep this archive private. Data dump may include user records and password hashes.
           Restore only into a separate test project, never directly into production.
+          Archive encryption: OpenSSL AES-256-CBC with PBKDF2 and 600000 iterations.
           EOF
           sha256sum backup/*.sql > backup/SHA256SUMS
-          tar -czf "parkir-dev-db-backup-$(date -u +%Y%m%dT%H%M%SZ).tar.gz" backup
+          ARCHIVE="parkir-dev-db-backup-$(date -u +%Y%m%dT%H%M%SZ).tar.gz"
+          ENCRYPTED="$ARCHIVE.enc"
+          tar -czf "$ARCHIVE" backup
+          openssl enc -aes-256-cbc -salt -pbkdf2 -iter 600000 \\
+            -in "$ARCHIVE" -out "$ENCRYPTED" \\
+            -pass env:BACKUP_ENCRYPTION_PASSPHRASE
+          test -s "$ENCRYPTED"
+          rm -f "$ARCHIVE"
+          unset BACKUP_ENCRYPTION_PASSPHRASE
 
       - name: Upload archive to private Supabase Storage
         shell: bash
         run: |
           set -euo pipefail
-          FILE="$(ls parkir-dev-db-backup-*.tar.gz)"
+          FILE="$(ls parkir-dev-db-backup-*.tar.gz.enc)"
           OBJECT_NAME="weekly/$(basename "$FILE")"
           export BACKUP_FILE="$FILE"
           export BACKUP_OBJECT_NAME="$OBJECT_NAME"
@@ -80,7 +90,7 @@ jobs:
             headers: {
               "apikey": process.env.SUPABASE_SERVICE_ROLE_KEY,
               "Authorization": `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
-              "Content-Type": "application/gzip",
+              "Content-Type": "application/octet-stream",
               "x-upsert": "false"
             },
             body: bytes
@@ -95,10 +105,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          FILE="$(ls parkir-dev-db-backup-*.tar.gz)"
+          FILE="$(ls parkir-dev-db-backup-*.tar.gz.enc)"
           SIZE="$(du -h "$FILE" | cut -f1)"
           BACKUP_OBJECT_NAME="weekly/$(basename "$FILE")"
-          BODY="Backup database parkir_dev berhasil dibuat pada $(date -u '+%Y-%m-%d %H:%M UTC'). Ukuran arsip: $SIZE. Lokasi: bucket privat db-backups/$BACKUP_OBJECT_NAME. Arsip database mencakup roles, schema, dan data; belum mencakup file Storage aplikasi. Belum ada penghapusan data otomatis. Pemulihan harus diuji di proyek terpisah sebelum retensi 90 hari diberlakukan."
+          BODY="Backup database parkir_dev terenkripsi berhasil dibuat pada $(date -u '+%Y-%m-%d %H:%M UTC'). Ukuran arsip: $SIZE. Lokasi: bucket privat db-backups/$BACKUP_OBJECT_NAME. Enkripsi: OpenSSL AES-256-CBC + PBKDF2 (600000 iterasi). Arsip mencakup roles, schema, dan data; belum mencakup file Storage aplikasi. Belum ada penghapusan data otomatis. Pemulihan harus diuji di proyek terpisah sebelum retensi 90 hari diberlakukan. Simpan BACKUP_ENCRYPTION_PASSPHRASE dengan aman untuk proses restore."
           export BACKUP_EMAIL_BODY="$BODY"
           node --input-type=module <<'NODE'
           const payload = {
