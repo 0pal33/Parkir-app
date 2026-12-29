@@ -216,6 +216,21 @@ window.TitipanUI = {
     const penValue = draft?.penitip || ""
     const penReadOnly = draft?.lockPenitip || false
 
+    const penitipOptions = [...new Map(
+      (TitipanState.data || [])
+        .map(item => String(item.nama_penitip || "").trim())
+        .filter(Boolean)
+        .map(nama => [TitipanShared.normalizeText(nama), nama])
+    ).values()]
+
+    const selectedPenitip = TitipanShared.normalizeText(penValue)
+    const penitipOptionHtml = penitipOptions.map(nama => {
+      const selected = TitipanShared.normalizeText(nama) === selectedPenitip
+        ? " selected"
+        : ""
+      return `<option value="${TitipanShared.escapeHtml(nama)}"${selected}>${TitipanShared.escapeHtml(nama)}</option>`
+    }).join("")
+
     const selectedIds = new Set((draft?.items || []).map(x => x.item_id))
 
     const filteredItems = (TitipanState.data || []).filter(item =>
@@ -239,12 +254,14 @@ window.TitipanUI = {
           </div>
         </div>
 
-        <input
+        <select
           id="a_penitip"
-          placeholder="Nama penitip"
-          value="${TitipanShared.escapeHtml(penValue)}"
-          ${penReadOnly ? "readonly" : ""}
+          style="width:100%;padding:12px;border-radius:10px;border:1px solid #ccc;font-size:16px;margin-bottom:10px"
+          ${penReadOnly ? "disabled" : ""}
         >
+          <option value="">Pilih nama penitip</option>
+          ${penitipOptionHtml}
+        </select>
 
         <select
           id="a_barang"
@@ -331,7 +348,7 @@ window.TitipanUI = {
       refreshMode()
     }
 
-    penInput.addEventListener("input", refreshOptions)
+    penInput.addEventListener("change", refreshOptions)
     barangSelect.addEventListener("change", refreshMode)
     qtyInput.addEventListener("input", refreshBayar)
     nitipCheck.addEventListener("change", () => {
