@@ -122,34 +122,51 @@ Total parkir aktif 0
 
 async function load(){
 
-const {data}=await window.supabaseClient
-.from("parkir")
-.select("*")
-.eq("status","on")
-.order("checkin_at",{ascending:true})
+const listEl = document.getElementById("list")
+const totalEl = document.getElementById("totalParkir")
 
-let html=""
+try {
+  const {data,error}=await window.supabaseClient
+    .from("parkir")
+    .select("kode, checkin_at")
+    .eq("status","on")
+    .order("checkin_at",{ascending:true})
 
-data.forEach(p=>{
+  if(error) throw error
 
-let start=new Date(p.checkin_at)
-let now=new Date()
+  const rows = data || []
+  listEl.replaceChildren()
 
-let durasi=hitungDurasiParkir(start,now)
+  rows.forEach(p=>{
+    const start = new Date(p.checkin_at)
+    const durasi = hitungDurasiParkir(start,new Date())
+    const tr = document.createElement("tr")
 
-html+=`
-<tr>
-<td>${p.kode}</td>
-<td>${start.toLocaleString('id-ID')}</td>
-<td>${durasi} hari</td>
-</tr>
-`
+    const kodeCell = document.createElement("td")
+    kodeCell.textContent = p.kode || "-"
+    const startCell = document.createElement("td")
+    startCell.textContent = Number.isNaN(start.getTime())
+      ? "-"
+      : start.toLocaleString("id-ID")
+    const durationCell = document.createElement("td")
+    durationCell.textContent = durasi + " hari"
 
-})
+    tr.append(kodeCell,startCell,durationCell)
+    listEl.appendChild(tr)
+  })
 
-document.getElementById("list").innerHTML=html
-document.getElementById("totalParkir").innerText =
-"Total parkir aktif: " + data.length
+  totalEl.textContent = "Total parkir aktif: " + rows.length
+} catch(error) {
+  console.error("Gagal memuat parkir aktif:",error)
+  listEl.replaceChildren()
+  const tr = document.createElement("tr")
+  const td = document.createElement("td")
+  td.colSpan = 3
+  td.textContent = "Gagal memuat data parkir"
+  tr.appendChild(td)
+  listEl.appendChild(tr)
+  totalEl.textContent = "Data tidak tersedia"
+}
 
 }
 
