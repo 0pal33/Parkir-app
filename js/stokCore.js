@@ -484,7 +484,7 @@ async resetQtyStok(){
     console.error("resetQtyStok error:",err)
     alert("Gagal reset qty stok: "+(err?.message||"Kesalahan tidak diketahui"))
   }
-}
+},
 
 openPesan(){
 
