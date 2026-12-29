@@ -200,7 +200,9 @@ async function showDashboardHistory(type){
       qty,
       total,
       created_at,
-      jenis
+      jenis,
+      harga_jual_snapshot,
+      harga_penitip_snapshot
     `)
     .eq("jenis", mode)
     .or("undone.is.null,undone.eq.false")
