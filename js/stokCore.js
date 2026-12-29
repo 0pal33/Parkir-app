@@ -190,95 +190,65 @@ StokCore.loadData()
 },
 
 async editQty(id,qtyLama,hargaJual,dihitung){
-  
+
 if(window.loadingAction) return
 window.loadingAction = true
 
-let teks = dihitung ? "Stok baru:" : "Jumlah terjual:"
-let baru=prompt(teks,qtyLama)
+try {
+  const teks = dihitung ? "Stok baru:" : "Jumlah terjual:"
+  const raw = prompt(teks,qtyLama)
 
-if(baru===null){
+  if(raw === null) return
+
+  const baru = Number.parseInt(raw,10)
+  if(!Number.isInteger(baru) || baru < 0){
+    alert("Input tidak valid")
+    return
+  }
+
+  const item = (STOK.DATA || []).find(x=>x.id===id)
+  if(!item){
+    alert("Item tidak ditemukan")
+    return
+  }
+
+  if(dihitung && baru > Number(item.qty || 0)){
+    alert("Barang stok tidak boleh melebihi stok saat ini")
+    return
+  }
+
+  const qtyJual = dihitung
+    ? Number(item.qty || 0) - baru
+    : baru
+
+  if(qtyJual <= 0){
+    if(dihitung){
+      alert("Tidak ada penjualan untuk dicatat")
+      return
+    }
+    alert("Jumlah penjualan harus lebih dari 0")
+    return
+  }
+
+  const { data, error } = await window.supabaseClient.rpc(
+    "stok_catat_penjualan",
+    {
+      p_item_id: id,
+      p_qty: qtyJual
+    }
+  )
+
+  if(error) throw error
+  if(!data?.success) throw new Error("Transaksi stok gagal")
+
+  STOK.LAST_UNDO = null
+  await StokCore.loadData()
+} catch(err) {
+  console.error("Gagal mencatat penjualan stok:",err)
+  alert("Gagal mencatat penjualan: " + (err?.message || "Kesalahan tidak diketahui"))
+} finally {
   window.loadingAction = false
-  return
 }
-
-baru=parseInt(baru)
-if(isNaN(baru) || baru < 0){
-  alert("Input tidak valid")
-  window.loadingAction = false
-  return
-}
-
-let item = STOK.DATA.find(x=>x.id==id)
-if(!item){
-  alert("Item tidak ditemukan")
-  window.loadingAction = false
-  return
-}
-
-let qtyBaru=baru
-let qtyJual=0
-
-/* =====================
-BARANG STOK
-===================== */
-if(dihitung){
-
-if(qtyBaru > qtyLama){
-  alert("Barang stok tidak boleh melebihi stok saat ini")
-  window.loadingAction = false
-  return
-}
-
-qtyJual = qtyLama - qtyBaru
-if(qtyJual < 0) qtyJual=0
-
-}
-
-/* =====================
-BARANG NONSTOK
-===================== */
-else{
-
-qtyJual = qtyBaru
-qtyBaru = qtyBaru
-
-}
-
-let totalMasuk = qtyJual * hargaJual
-
-STOK.LAST_UNDO={
-id:id,
-qty:qtyLama,
-harga_jual:hargaJual,
-harga_beli:item ? item.harga_beli : 0,
-log_qty:qtyJual,
-log_total:totalMasuk
-}
-
-await window.supabaseClient
-.from("stok_barang")
-.update({
-qty:qtyBaru,
-updated_at:new Date().toISOString()
-})
-.eq("id",id)
-
-if(qtyJual>0){
-
-await window.supabaseClient
-.from("stok_log")
-.insert({
-item_id:id,
-jenis:"jual",
-qty:qtyJual,
-total:totalMasuk
-})
-
-}
-
-StokCore.loadData()
-window.loadingAction = false
 },
 
 async undoItem(id){
