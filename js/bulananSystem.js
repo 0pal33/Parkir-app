@@ -1,3 +1,18 @@
+/* Escape nilai database sebelum dirender ke HTML atau handler inline. */
+function escapeBulananHtml(value){
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#39;"
+  })[char])
+}
+
+function escapeBulananJsArg(value){
+  return escapeBulananHtml(JSON.stringify(String(value ?? "")))
+}
+
 /* =========================================================
    BULANAN MENU
    Versi RPC
@@ -392,7 +407,7 @@ font-size:14px
 display:flex;
 flex-direction:column">
 
-<b>${p.nama}</b>
+<b>${escapeBulananHtml(p.nama)}</b>
 
 <span
 style="
@@ -411,7 +426,7 @@ p.last_paid_amount || 0
 </div>
 
 <span style="min-width:80px">
-${p.motor || "-"}
+${escapeBulananHtml(p.motor || "-")}
 </span>
 
 <span style="
@@ -439,7 +454,7 @@ padding:6px 12px;
 font-size:13px"
 onclick="formBayar(
 '${p.id}',
-'${p.nama}'
+${escapeBulananJsArg(p.nama)}
 )">
 
 Bayar
@@ -696,7 +711,7 @@ document.getElementById("resultBox").innerHTML=`
 
 <input
 id="editNama"
-value="${data?.nama || nama}"
+value="${escapeBulananHtml(data?.nama || nama)}"
 placeholder="Nama"
 autocapitalize="words">
 
@@ -704,7 +719,7 @@ autocapitalize="words">
 
 <input
 id="editMotor"
-value="${data?.motor || ''}"
+value="${escapeBulananHtml(data?.motor || '')}"
 placeholder="Motornya apa?"
 autocapitalize="words">
 
@@ -755,7 +770,7 @@ margin-top:10px;
 opacity:0.8"
 onclick="hapusPelanggan(
 '${id}',
-\`${nama}\`
+${escapeBulananJsArg(nama)}
 )">
 
 Hapus Pelanggan
