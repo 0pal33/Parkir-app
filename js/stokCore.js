@@ -550,15 +550,21 @@ try{
     textLines.push("- "+item.nama_item)
   }
   if(!items.length){alert("Pilih barang dulu");return}
-  const orderId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : TitipanShared.uid()
-  const {data,error}=await window.supabaseClient.rpc("stok_proses_pesanan",{p_order_id:orderId,p_items:items})
+  let pending = null
+  try { pending = JSON.parse(localStorage.getItem("STOK.PENDING_ORDER") || "null") } catch(e) {}
+  const orderId = pending?.id || ((window.crypto && crypto.randomUUID) ? crypto.randomUUID() : TitipanShared.uid())
+  const requestItems = pending?.items || items
+  const requestText = pending?.textLines || textLines
+  localStorage.setItem("STOK.PENDING_ORDER",JSON.stringify({id:orderId,items:requestItems,textLines:requestText}))
+  const {data,error}=await window.supabaseClient.rpc("stok_proses_pesanan",{p_order_id:orderId,p_items:requestItems})
   if(error) throw error
   if(!data?.success) throw new Error("Pesanan stok gagal diproses")
+  localStorage.removeItem("STOK.PENDING_ORDER")
   STOK.LAST_ORDER_ID=orderId
-  STOK.LAST_ORDER=items.map(x=>({id:x.item_id,nama:STOK.DATA.find(y=>y.id===x.item_id)?.nama_item||"",qty:x.qty,beli:x.harga_beli,dasar:x.dasar}))
+  STOK.LAST_ORDER=requestItems.map(x=>({id:x.item_id,nama:STOK.DATA.find(y=>y.id===x.item_id)?.nama_item||"",qty:x.qty,beli:x.harga_beli,dasar:x.dasar}))
   this.saveOrder()
   await this.loadData()
-  window.open("https://wa.me/6282132517947?text="+encodeURIComponent(textLines.join("\n")),"_blank")
+  window.open("https://wa.me/6282132517947?text="+encodeURIComponent(requestText.join("\n")),"_blank")
 }catch(err){
   console.error("kirimPesan error:",err)
   alert("Gagal memproses pesanan: "+(err?.message||"Kesalahan tidak diketahui"))
@@ -582,10 +588,15 @@ try{
     items.push({item_id:item.id,qty,harga_beli:beli,dasar})
   }
   if(!items.length){alert("Pilih barang dulu");return}
-  const batchId=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():TitipanShared.uid()
-  const {data,error}=await window.supabaseClient.rpc("stok_tambah_manual_batch",{p_batch_id:batchId,p_items:items})
+  let pending = null
+  try { pending = JSON.parse(localStorage.getItem("STOK.PENDING_RESTOCK") || "null") } catch(e) {}
+  const batchId=pending?.id || ((window.crypto&&crypto.randomUUID)?crypto.randomUUID():TitipanShared.uid())
+  const requestItems=pending?.items || items
+  localStorage.setItem("STOK.PENDING_RESTOCK",JSON.stringify({id:batchId,items:requestItems}))
+  const {data,error}=await window.supabaseClient.rpc("stok_tambah_manual_batch",{p_batch_id:batchId,p_items:requestItems})
   if(error) throw error
   if(!data?.success) throw new Error("Restok gagal disimpan")
+  localStorage.removeItem("STOK.PENDING_RESTOCK")
   await this.loadData()
   StokUI.renderList()
   alert(data.duplicate?"Batch restok ini sudah pernah disimpan":"Stok berhasil ditambah")
