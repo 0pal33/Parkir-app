@@ -231,6 +231,12 @@ document.body.style.display="block"
 let items = [];
 let currentItem = null;
 
+function escapeHtml(value){
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+  })[char]);
+}
+
 function rupiah(n){
   n = Number(n) || 0;
   return "Rp " + n.toLocaleString("id-ID");
@@ -310,7 +316,7 @@ function renderSelect(){
   select.innerHTML = `
     <option value="">Pilih barang</option>
     ${items.map((item, idx) => `
-      <option value="${idx}">${item.nama_item}</option>
+      <option value="${idx}">${escapeHtml(item.nama_item)}</option>
     `).join("")}
   `;
 
