@@ -280,7 +280,7 @@ function renderBreakdown(){
         text-align:center;
         font-weight:bold;
         margin-bottom:8px">
-          Penjualan Stok
+          Pembelian Stok
         </div>
 
         Item:
