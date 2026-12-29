@@ -84,9 +84,9 @@ window.TitipanUI = {
             <div class="photoSlot"
                  title="Foto barang"
                  onclick="event.stopPropagation(); TitipanUI.openPhotoOverlay({
-                   title: '${TitipanShared.escapeJs(item.nama_item || "Foto barang")}',
-                   subtitle: '${TitipanShared.escapeJs(item.nama_penitip || "")}',
-                   src: '${TitipanShared.escapeJs(fotoBarang || "")}'
+                   title: '${TitipanShared.escapeJsAttr(item.nama_item || "Foto barang")}',
+                   subtitle: '${TitipanShared.escapeJsAttr(item.nama_penitip || "")}',
+                   src: '${TitipanShared.escapeJsAttr(fotoBarang || "")}'
                  })">
               ${fotoBarang ? `<img src="${TitipanShared.escapeHtml(TitipanShared.safeImageSrc(fotoBarang))}" alt="foto barang">` : `<span>📷</span>`}
             </div>
@@ -94,9 +94,9 @@ window.TitipanUI = {
             <div class="photoSlot"
                  title="Foto penitip"
                  onclick="event.stopPropagation(); TitipanUI.openPhotoOverlay({
-                   title: '${TitipanShared.escapeJs(item.nama_penitip || "Foto penitip")}',
-                   subtitle: '${TitipanShared.escapeJs(item.nama_item || "")}',
-                   src: '${TitipanShared.escapeJs(fotoPenitip || "")}'
+                   title: '${TitipanShared.escapeJsAttr(item.nama_penitip || "Foto penitip")}',
+                   subtitle: '${TitipanShared.escapeJsAttr(item.nama_item || "")}',
+                   src: '${TitipanShared.escapeJsAttr(fotoPenitip || "")}'
                  })">
               ${fotoPenitip ? `<img src="${TitipanShared.escapeHtml(TitipanShared.safeImageSrc(fotoPenitip))}" alt="foto penitip">` : `<span>📷</span>`}
             </div>
@@ -106,8 +106,8 @@ window.TitipanUI = {
                  ${fotoTransaksi ? `
                    onclick="event.stopPropagation(); TitipanUI.openPhotoOverlay({
                      title: 'Foto transaksi terakhir',
-                     subtitle: '${TitipanShared.escapeJs(item.nama_penitip || "")}',
-                     src: '${TitipanShared.escapeJs(fotoTransaksi)}'
+                     subtitle: '${TitipanShared.escapeJsAttr(item.nama_penitip || "")}',
+                     src: '${TitipanShared.escapeJsAttr(fotoTransaksi)}'
                    })"
                  ` : ""}>
               ${fotoTransaksi ? `<img src="${TitipanShared.escapeHtml(TitipanShared.safeImageSrc(fotoTransaksi))}" alt="foto transaksi">` : ``}
@@ -131,9 +131,9 @@ window.TitipanUI = {
           </div>
 
           <div class="listActionBtns" onclick="event.stopPropagation()">
-            <button class="blue" title="Kedatangan" onclick="TitipanCore.startArrivalFlow('${TitipanShared.escapeJs(item.nama_penitip || "")}','${TitipanShared.escapeJs(item.id)}')">📥</button>
+            <button class="blue" title="Kedatangan" onclick="TitipanCore.startArrivalFlow('${TitipanShared.escapeJsAttr(item.nama_penitip || "")}','${TitipanShared.escapeJsAttr(item.id)}')">📥</button>
 
-            <button class="green" title="Nitip Lagi" onclick="TitipanCore.startTambahFlow('${TitipanShared.escapeJs(item.nama_penitip || "")}')">＋</button>
+            <button class="green" title="Nitip Lagi" onclick="TitipanCore.startTambahFlow('${TitipanShared.escapeJsAttr(item.nama_penitip || "")}')">＋</button>
 
             <button class="orange" title="Update Harga" onclick="TitipanCore.openUpdateHarga('${item.id}')">✎</button>
 
