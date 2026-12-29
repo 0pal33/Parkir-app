@@ -59,7 +59,7 @@ margin-top:8px;
 border-radius:10px;
 font-size:13px;
 ">
-⚠ <b>${p.nama}</b> jatuh tempo ${text}
+⚠ <b>${String(p.nama ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\"/g,"&quot;").replace(/'/g,"&#39;")}</b> jatuh tempo ${text}
 </div>
 `
 
