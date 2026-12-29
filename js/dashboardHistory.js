@@ -129,27 +129,35 @@ async function showDashboardHistory(type){
 
     titleEl.innerText = "Riwayat Bulanan"
 
-    const { data: bulanan } =
+    const { data: bulanan, error: bulananError } =
     await window.supabaseClient
-    .from("bulanan")
+    .from("bulanan_log")
     .select(`
       nama,
       motor,
-      last_paid_amount,
-      last_paid_at
+      nominal,
+      paid_at,
+      paid_until,
+      source
     `)
-    .gte("last_paid_at",startISO)
-    .lte("last_paid_at",endISO)
-    .order("last_paid_at",{
+    .gte("paid_at",startISO)
+    .lte("paid_at",endISO)
+    .order("paid_at",{
       ascending:false
     })
+
+    if(bulananError){
+      console.error("Gagal memuat riwayat pembayaran bulanan:",bulananError)
+      content.innerHTML = "Gagal mengambil riwayat pembayaran"
+      return
+    }
 
     data = bulanan || []
 
     renderHistoryTable({
       data,
       content,
-      dateKey:"last_paid_at",
+      dateKey:"paid_at",
       columns:[
         "Nama",
         "Motor",
@@ -166,7 +174,7 @@ async function showDashboardHistory(type){
           )}
         </td>
         <td>
-          ${window.dashboardShared.formatJam(item.last_paid_at)}
+          ${window.dashboardShared.formatJam(item.paid_at)}
         </td>
       </tr>
       `
