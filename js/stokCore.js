@@ -71,6 +71,7 @@ async loadDashboard(){
 const {data}=await window.supabaseClient
 .from("stok_log")
 .select("*")
+.or("undone.is.null,undone.eq.false")
 .order("created_at",{ascending:false})
 .limit(500)
 
