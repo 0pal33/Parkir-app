@@ -88,7 +88,7 @@ window.TitipanUI = {
                    subtitle: '${TitipanShared.escapeJs(item.nama_penitip || "")}',
                    src: '${TitipanShared.escapeJs(fotoBarang || "")}'
                  })">
-              ${fotoBarang ? `<img src="${fotoBarang}" alt="foto barang">` : `<span>📷</span>`}
+              ${fotoBarang ? `<img src="${TitipanShared.escapeHtml(TitipanShared.safeImageSrc(fotoBarang))}" alt="foto barang">` : `<span>📷</span>`}
             </div>
 
             <div class="photoSlot"
@@ -98,7 +98,7 @@ window.TitipanUI = {
                    subtitle: '${TitipanShared.escapeJs(item.nama_item || "")}',
                    src: '${TitipanShared.escapeJs(fotoPenitip || "")}'
                  })">
-              ${fotoPenitip ? `<img src="${fotoPenitip}" alt="foto penitip">` : `<span>📷</span>`}
+              ${fotoPenitip ? `<img src="${TitipanShared.escapeHtml(TitipanShared.safeImageSrc(fotoPenitip))}" alt="foto penitip">` : `<span>📷</span>`}
             </div>
 
             <div class="photoSlot ${fotoTransaksi ? "" : "empty"}"
@@ -110,7 +110,7 @@ window.TitipanUI = {
                      src: '${TitipanShared.escapeJs(fotoTransaksi)}'
                    })"
                  ` : ""}>
-              ${fotoTransaksi ? `<img src="${fotoTransaksi}" alt="foto transaksi">` : ``}
+              ${fotoTransaksi ? `<img src="${TitipanShared.escapeHtml(TitipanShared.safeImageSrc(fotoTransaksi))}" alt="foto transaksi">` : ``}
             </div>
           </div>
 
@@ -153,7 +153,7 @@ window.TitipanUI = {
     if (!formArea) return
 
     const fotoThumb = draft?.foto_penitip
-      ? `<img src="${draft.foto_penitip}" alt="foto penitip" class="photoThumb">`
+      ? `<img src="${TitipanShared.escapeHtml(TitipanShared.safeImageSrc(draft.foto_penitip))}" alt="foto penitip" class="photoThumb">`
       : `<div class="photoThumb placeholder">📷</div>`
 
     const itemsCount = draft?.items?.length || 0
@@ -210,7 +210,7 @@ window.TitipanUI = {
     if (!formArea) return
 
     const fotoThumb = draft?.foto_bukti
-      ? `<img src="${draft.foto_bukti}" alt="foto bukti" class="photoThumb">`
+      ? `<img src="${TitipanShared.escapeHtml(TitipanShared.safeImageSrc(draft.foto_bukti))}" alt="foto bukti" class="photoThumb">`
       : `<div class="photoThumb placeholder">📷</div>`
 
     const penValue = draft?.penitip || ""
@@ -467,7 +467,7 @@ window.TitipanUI = {
     card.innerHTML = `
       <div class="modalTitle">${TitipanShared.escapeHtml(title || "")}</div>
       <div class="modalSub">${TitipanShared.escapeHtml(subtitle || "")}</div>
-      <img src="${src}" alt="foto" class="photoBig">
+      <img src="${TitipanShared.escapeHtml(TitipanShared.safeImageSrc(src))}" alt="foto" class="photoBig">
       <div class="rowBtn" style="margin-top:12px">
         <button class="red" onclick="TitipanUI.closeModal()">Tutup</button>
       </div>
@@ -627,7 +627,7 @@ window.TitipanUI = {
         <div class="groupCard">
           <div class="groupHead">
             <div class="groupPhoto">
-              ${photo ? `<img src="${photo}" alt="foto">` : `<span>📷</span>`}
+              ${photo ? `<img src="${TitipanShared.escapeHtml(TitipanShared.safeImageSrc(photo))}" alt="foto">` : `<span>📷</span>`}
             </div>
             <div style="flex:1;min-width:0">
               <div class="nama">${TitipanShared.escapeHtml(penName)}</div>
