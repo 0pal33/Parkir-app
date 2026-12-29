@@ -469,7 +469,7 @@ padding:6px 12px;
 font-size:13px"
 onclick="editTempo(
 '${p.id}',
-'${p.nama}',
+${escapeBulananJsArg(p.nama)},
 '${p.jatuh_tempo}'
 )">
 
@@ -519,7 +519,7 @@ font-size:20px;
 font-weight:bold;
 margin-bottom:20px">
 
-${nama}
+${escapeBulananHtml(nama)}
 
 </div>
 
