@@ -88,7 +88,7 @@ function getSectionConfig(section){
             ? "Pesan"
             : "Stok"
 
-        return `${tipe} • ${escapeHtml(row.nama_item || "-")} • ${rupiah(row.total || 0)}`
+        return `${escapeHtml(tipe)} • ${escapeHtml(row.nama_item || "-")} • ${rupiah(row.total || 0)}`
       }
     },
 
@@ -101,7 +101,7 @@ function getSectionConfig(section){
           ? "Ambil"
           : row.jenis || "Titipan"
 
-        return `${tipe} • ${escapeHtml(row.nama_item || "-")} • ${rupiah(row.total || 0)}`
+        return `${escapeHtml(tipe)} • ${escapeHtml(row.nama_item || "-")} • ${rupiah(row.total || 0)}`
       }
     }
   }[section]
