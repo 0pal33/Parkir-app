@@ -2,6 +2,7 @@ window.StokCore = {
 
 saveOrder(){
 localStorage.setItem("STOK.LAST_ORDER",JSON.stringify(STOK.LAST_ORDER))
+if(STOK.LAST_ORDER_ID) localStorage.setItem("STOK.LAST_ORDER_ID",STOK.LAST_ORDER_ID)
 },
 
 loadOrder(){
@@ -10,6 +11,7 @@ let x=localStorage.getItem("STOK.LAST_ORDER")
 if(x){
 try{
 STOK.LAST_ORDER=JSON.parse(x)||[]
+STOK.LAST_ORDER_ID=localStorage.getItem("STOK.LAST_ORDER_ID")
 }catch(e){
 STOK.LAST_ORDER=[]
 }
@@ -18,7 +20,9 @@ STOK.LAST_ORDER=[]
 
 clearOrder(){
 STOK.LAST_ORDER=[]
+STOK.LAST_ORDER_ID=null
 localStorage.removeItem("STOK.LAST_ORDER")
+localStorage.removeItem("STOK.LAST_ORDER_ID")
 },
 
 rupiah(n){
@@ -586,134 +590,65 @@ async kirimPesan(){
 
 if(window.loadingPesan) return
 window.loadingPesan = true
-
 try{
-
-let ada=false
-let checks=pesanArea.querySelectorAll("input[type=checkbox]")
-let text="Pesan barang:%0A"
-STOK.LAST_ORDER=[]
-
-for(let el of checks){
-
-  if(!el.checked) continue
-  ada=true
-
-  let idx=el.dataset.index
-  let i=STOK.DATA[idx]
-
-  let beli=parseInt(document.getElementById("beli_"+idx).value||0)
-  let tambah=parseInt(document.getElementById("qty_"+idx).value||1)
-
-  let dasar=parseInt(i.qty_pesan||1)
-  if(dasar<=0) dasar=1
-
-  let biaya = (beli / dasar) * tambah
-  biaya = Math.round(biaya)
-
-  text += "- "+i.nama_item+"%0A"
-
-  await window.supabaseClient
-  .from("stok_barang")
-  .update({
-    qty:i.qty+tambah,
-    harga_beli:beli,
-    updated_at:new Date().toISOString()
-  })
-  .eq("id",i.id)
-
-  await window.supabaseClient
-  .from("stok_log")
-  .insert({
-    item_id:i.id,
-    jenis:"pesan",
-    qty:tambah,
-    total:biaya
-  })
-
-  STOK.LAST_ORDER.push({
-    id:i.id,
-    nama:i.nama_item,
-    qty:tambah,
-    beli:beli,
-    dasar:dasar
-  })
-
-}
-
-if(!ada){
-  alert("Pilih barang dulu")
-  return
-}
-
-this.saveOrder()
-window.open("https://wa.me/6282132517947?text="+text)
-StokCore.loadData()
-
-} finally {
-  window.loadingPesan = false
-}
+  const checks = pesanArea.querySelectorAll("input[type=checkbox]")
+  const textLines = ["Pesan barang:"]
+  const items = []
+  for(const el of checks){
+    if(!el.checked) continue
+    const idx = Number(el.dataset.index), item = STOK.DATA[idx]
+    if(!item) throw new Error("Barang pesanan tidak ditemukan")
+    const beli = Number.parseInt(document.getElementById("beli_"+idx)?.value || "0",10)
+    const qty = Number.parseInt(document.getElementById("qty_"+idx)?.value || "0",10)
+    const dasar = Math.max(1,Number.parseInt(item.qty_pesan || "1",10))
+    if(!Number.isInteger(beli)||beli<0||!Number.isInteger(qty)||qty<=0) throw new Error("Harga beli atau jumlah pesanan tidak valid")
+    items.push({item_id:item.id,qty,harga_beli:beli,dasar})
+    textLines.push("- "+item.nama_item)
+  }
+  if(!items.length){alert("Pilih barang dulu");return}
+  const orderId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : TitipanShared.uid()
+  const {data,error}=await window.supabaseClient.rpc("stok_proses_pesanan",{p_order_id:orderId,p_items:items})
+  if(error) throw error
+  if(!data?.success) throw new Error("Pesanan stok gagal diproses")
+  STOK.LAST_ORDER_ID=orderId
+  STOK.LAST_ORDER=items.map(x=>({id:x.item_id,nama:STOK.DATA.find(y=>y.id===x.item_id)?.nama_item||"",qty:x.qty,beli:x.harga_beli,dasar:x.dasar}))
+  this.saveOrder()
+  await this.loadData()
+  window.open("https://wa.me/6282132517947?text="+encodeURIComponent(textLines.join("\n")),"_blank")
+}catch(err){
+  console.error("kirimPesan error:",err)
+  alert("Gagal memproses pesanan: "+(err?.message||"Kesalahan tidak diketahui"))
+}finally{window.loadingPesan=false}
 },
 
 async tambahManual(){
 
 if(window.loadingTambah) return
 window.loadingTambah=true
-
 try{
-
-let checks=pesanArea.querySelectorAll("input[type=checkbox]")
-let ada=false
-
-for(let el of checks){
-
-if(!el.checked) continue
-ada=true
-
-let idx=el.dataset.index
-let i=STOK.DATA[idx]
-
-let beli=parseInt(document.getElementById("beli_"+idx).value||0)
-let tambah=parseInt(document.getElementById("qty_"+idx).value||1)
-
-let dasar=parseInt(i.qty_pesan||1)
-if(dasar<=0) dasar=1
-
-let biaya=(beli/dasar)*tambah
-biaya=Math.round(biaya)
-
-await window.supabaseClient
-.from("stok_barang")
-.update({
-qty:i.qty+tambah,
-harga_beli:beli,
-updated_at:new Date().toISOString()
-})
-.eq("id",i.id)
-
-await window.supabaseClient
-.from("stok_log")
-.insert({
-item_id:i.id,
-jenis:"pesan",
-qty:tambah,
-total:biaya
-})
-
-}
-
-if(!ada){
-alert("Pilih barang dulu")
-return
-}
-
-StokCore.loadData()
-StokUI.renderList()
-alert("Stok berhasil ditambah")
-
-} finally {
-window.loadingTambah=false
-}
+  const checks=pesanArea.querySelectorAll("input[type=checkbox]"),items=[]
+  for(const el of checks){
+    if(!el.checked) continue
+    const idx=Number(el.dataset.index),item=STOK.DATA[idx]
+    if(!item) throw new Error("Barang restok tidak ditemukan")
+    const beli=Number.parseInt(document.getElementById("beli_"+idx)?.value||"0",10)
+    const qty=Number.parseInt(document.getElementById("qty_"+idx)?.value||"0",10)
+    const dasar=Math.max(1,Number.parseInt(item.qty_pesan||"1",10))
+    if(!Number.isInteger(beli)||beli<0||!Number.isInteger(qty)||qty<=0) throw new Error("Harga beli atau jumlah restok tidak valid")
+    items.push({item_id:item.id,qty,harga_beli:beli,dasar})
+  }
+  if(!items.length){alert("Pilih barang dulu");return}
+  const batchId=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():TitipanShared.uid()
+  const {data,error}=await window.supabaseClient.rpc("stok_tambah_manual_batch",{p_batch_id:batchId,p_items:items})
+  if(error) throw error
+  if(!data?.success) throw new Error("Restok gagal disimpan")
+  await this.loadData()
+  StokUI.renderList()
+  alert(data.duplicate?"Batch restok ini sudah pernah disimpan":"Stok berhasil ditambah")
+}catch(err){
+  console.error("tambahManual error:",err)
+  alert("Gagal menambah stok: "+(err?.message||"Kesalahan tidak diketahui"))
+}finally{window.loadingTambah=false}
 },
 
 showAuditRestok(){
@@ -771,156 +706,57 @@ document.getElementById("restok_"+idx).value=0
 
 async simpanAuditRestok(){
 
-for(let x=0;x<STOK.LAST_ORDER.length;x++){
-
-let row = STOK.LAST_ORDER[x]
-let real = parseInt(document.getElementById("restok_"+x).value||0)
-let pesan = row.qty
-
-if(real < 0) real = 0
-
-let selisih = pesan - real
-
-if(selisih !== 0){
-
-let item = STOK.DATA.find(a=>a.id==row.id)
-
-if(item){
-
-/* ===================
-PERBAIKI STOK
-=================== */
-
-await window.supabaseClient
-.from("stok_barang")
-.update({
-qty:item.qty-selisih,
-updated_at:new Date().toISOString()
-})
-.eq("id",row.id)
-
-/* ===================
-PERBAIKI LOG PESAN
-=================== */
-
-let dasar = parseInt(row.dasar||1)
-if(dasar <= 0) dasar = 1
-
-let beli = Number(row.beli||0)
-
-/* biaya real datang */
-let totalBaru = Math.round((beli / dasar) * real)
-
-/* cari log pesan terakhir */
-const {data} = await window.supabaseClient
-.from("stok_log")
-.select("id")
-.eq("item_id",row.id)
-.eq("jenis","pesan")
-.order("created_at",{ascending:false})
-.limit(1)
-
-if(data && data.length){
-
-await window.supabaseClient
-.from("stok_log")
-.update({
-qty:real,
-total:totalBaru
-})
-.eq("id",data[0].id)
-
+if(!STOK.LAST_ORDER_ID){alert("ID pesanan tidak ditemukan. Muat ulang daftar pesanan sebelum audit.");return}
+try{
+  const {data:logs,error:logError}=await window.supabaseClient.from("stok_log").select("id,item_id,qty").eq("order_id",STOK.LAST_ORDER_ID).eq("jenis","pesan")
+  if(logError) throw logError
+  const items=(logs||[]).map(log=>{
+    const idx=STOK.LAST_ORDER.findIndex(x=>x.id===log.item_id)
+    const input=idx>=0?document.getElementById("restok_"+idx):null
+    const qtyReal=Number.parseInt(input?.value??String(log.qty),10)
+    if(!Number.isInteger(qtyReal)||qtyReal<0) throw new Error("Qty hasil audit tidak valid")
+    return {log_id:log.id,qty_real:qtyReal}
+  })
+  if(!items.length) throw new Error("Log pesanan tidak ditemukan")
+  const {data,error}=await window.supabaseClient.rpc("stok_audit_pesanan",{p_order_id:STOK.LAST_ORDER_ID,p_items:items})
+  if(error) throw error
+  if(!data?.success) throw new Error("Audit pesanan gagal")
+  this.clearOrder()
+  await this.loadData()
+  StokUI.renderList()
+  alert("Audit restok berhasil disimpan")
+}catch(err){
+  console.error("simpanAuditRestok error:",err)
+  alert("Gagal menyimpan audit: "+(err?.message||"Kesalahan tidak diketahui"))
 }
-
-}
-
-}
-
-}
-
-this.clearOrder()
-StokCore.loadData()
-StokUI.renderList()
 },
 
 async batalPesanan(){
 
-if(STOK.LAST_ORDER.length===0){
-alert("Tidak ada pesanan terakhir")
-return
+if(!STOK.LAST_ORDER_ID||STOK.LAST_ORDER.length===0){alert("ID pesanan terakhir tidak ditemukan");return}
+if(!confirm("Batalkan pesanan terakhir?")) return
+try{
+  const {data,error}=await window.supabaseClient.rpc("stok_batalkan_pesanan",{p_order_id:STOK.LAST_ORDER_ID})
+  if(error) throw error
+  if(!data?.success) throw new Error("Pembatalan pesanan gagal")
+  this.clearOrder()
+  await this.loadData()
+  StokUI.renderList()
+  alert("Pesanan terakhir berhasil dibatalkan")
+}catch(err){
+  console.error("batalPesanan error:",err)
+  alert("Gagal membatalkan pesanan: "+(err?.message||"Kesalahan tidak diketahui"))
 }
-
-let ok=confirm("Batalkan pesanan terakhir?")
-if(!ok) return
-
-for(let row of STOK.LAST_ORDER){
-
-let item=STOK.DATA.find(x=>x.id==row.id)
-
-if(item){
-
-await window.supabaseClient
-.from("stok_barang")
-.update({
-qty:item.qty-row.qty,
-updated_at:new Date().toISOString()
-})
-.eq("id",row.id)
-
-const {data}=await window.supabaseClient
-.from("stok_log")
-.select("id")
-.eq("item_id",row.id)
-.eq("jenis","pesan")
-.order("created_at",{ascending:false})
-.limit(1)
-
-if(data && data.length){
-
-await window.supabaseClient
-.from("stok_log")
-.delete()
-.eq("id",data[0].id)
-
-}
-
-}
-
-}
-
-this.clearOrder()
-StokCore.loadData()
-StokUI.renderList()
-
-alert("Pesanan terakhir dibatalkan")
 },
 
 async resetNonStokHarian(){
 
-  const now = StokShared.nowWIB()
-  const today = StokShared.wibDateKey(now)
-  const lastReset = localStorage.getItem("STOK.LAST_RESET")
-
-  if(lastReset === today) return
-
-  for(const i of STOK.DATA){
-
-    if(i.barang_dihitung === false && Number(i.qty || 0) !== 0){
-
-      await window.supabaseClient
-      .from("stok_barang")
-      .update({
-        qty: 0,
-        updated_at: new Date().toISOString()
-      })
-      .eq("id", i.id)
-
-      i.qty = 0
-    }
-
-  }
-
-  localStorage.setItem("STOK.LAST_RESET", today)
+  const today=StokShared.wibDateKey(StokShared.nowWIB())
+  if(localStorage.getItem("STOK.LAST_RESET")===today) return
+  const {data,error}=await window.supabaseClient.rpc("stok_reset_nonstok_harian",{p_reset_date:today})
+  if(error) throw error
+  if(!data?.success) throw new Error("Reset stok nonstok gagal")
+  localStorage.setItem("STOK.LAST_RESET",today)
 }
 
 
