@@ -21,7 +21,7 @@ where l.item_id = b.id
 create or replace function public.capture_stok_log_name_snapshot()
 returns trigger
 language plpgsql
-security definer
+security invoker
 set search_path to ''
 as $$
 begin
@@ -37,7 +37,7 @@ $$;
 create or replace function public.capture_titipan_log_name_snapshot()
 returns trigger
 language plpgsql
-security definer
+security invoker
 set search_path to ''
 as $$
 begin
