@@ -97,6 +97,7 @@ jobs:
           set -euo pipefail
           FILE="$(ls parkir-dev-db-backup-*.tar.gz)"
           SIZE="$(du -h "$FILE" | cut -f1)"
+          BACKUP_OBJECT_NAME="weekly/$(basename "$FILE")"
           BODY="Backup database parkir_dev berhasil dibuat pada $(date -u '+%Y-%m-%d %H:%M UTC'). Ukuran arsip: $SIZE. Lokasi: bucket privat db-backups/$BACKUP_OBJECT_NAME. Arsip database mencakup roles, schema, dan data; belum mencakup file Storage aplikasi. Belum ada penghapusan data otomatis. Pemulihan harus diuji di proyek terpisah sebelum retensi 90 hari diberlakukan."
           export BACKUP_EMAIL_BODY="$BODY"
           node --input-type=module <<'NODE'
