@@ -48,7 +48,7 @@ if(!logHariIni){
 }
 
 html+=`
-<div class="item ${merah}" data-id="${i.id}" data-nama="${i.nama_item}">
+<div class="item ${merah}" data-id="${StokShared.escapeHtml(i.id)}" data-nama="${StokShared.escapeHtml(i.nama_item)}">
 
   <!-- GARIS 3 (DRAG) -->
   <div class="menuDots"
@@ -59,8 +59,8 @@ html+=`
   <!-- NAMA -->
   <div style="flex:1">
     <div class="nama"
-      onclick="StokCore.editNama('${i.id}','${i.nama_item}')">
-      ${i.nama_item}
+      onclick="StokCore.editNama('${StokShared.escapeJs(i.id)}','${StokShared.escapeJs(i.nama_item)}')">
+      ${StokShared.escapeHtml(i.nama_item)}
     </div>
 
     <div class="kecil"
@@ -74,12 +74,6 @@ html+=`
     onclick="StokCore.editQty('${i.id}',${i.qty},${i.harga_jual||0},${i.barang_dihitung})">
     ${i.qty}
   </div>
-
-  <!-- UNDO -->
-  <button class="gray"
-    onclick="StokCore.undoItem('${i.id}')">
-    ↺
-  </button>
 
 </div>
 `
