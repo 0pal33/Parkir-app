@@ -66,9 +66,7 @@ jobs:
           ARCHIVE="parkir-dev-db-backup-$(date -u +%Y%m%dT%H%M%SZ).tar.gz"
           ENCRYPTED="$ARCHIVE.enc"
           tar -czf "$ARCHIVE" backup
-          openssl enc -aes-256-cbc -salt -pbkdf2 -iter 600000 \\
-            -in "$ARCHIVE" -out "$ENCRYPTED" \\
-            -pass env:BACKUP_ENCRYPTION_PASSPHRASE
+          openssl enc -aes-256-cbc -salt -pbkdf2 -iter 600000 -in "$ARCHIVE" -out "$ENCRYPTED" -pass env:BACKUP_ENCRYPTION_PASSPHRASE
           test -s "$ENCRYPTED"
           rm -f "$ARCHIVE"
           unset BACKUP_ENCRYPTION_PASSPHRASE
