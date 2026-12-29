@@ -223,7 +223,10 @@ window.dashboardShared = {
   calcTitipanIncome(log, barang){
 
     const qty = Number(log?.qty || 0)
-    const hargaJual = Number(barang?.harga_jual || 0)
+    const hargaJual = log?.harga_jual_snapshot !== null &&
+      log?.harga_jual_snapshot !== undefined
+        ? Number(log.harga_jual_snapshot || 0)
+        : Number(barang?.harga_jual || 0)
 
     return hargaJual * qty
   },
