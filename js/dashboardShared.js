@@ -48,7 +48,8 @@ window.dashboardShared = {
     const month = Number(parts[1] || 1)
     const day = Number(parts[2] || 1)
 
-    const d = new Date(year, month - 1, day)
+    // Use UTC noon as a stable calendar date, then format explicitly in WIB.
+    const d = new Date(Date.UTC(year, month - 1, day, 12))
 
     return d.toLocaleDateString(
       "id-ID",
@@ -73,19 +74,24 @@ window.dashboardShared = {
       const value = item?.[key]
       if(!value) return
 
-      const wibDate =
-      new Date(
-        new Date(value)
-        .toLocaleString(
-          "en-US",
-          {
-            timeZone:"Asia/Jakarta"
-          }
-        )
-      )
+      const date = new Date(value)
+      if(Number.isNaN(date.getTime())) return
 
-      const dateKey =
-      wibDate.toISOString().split("T")[0]
+      // Build YYYY-MM-DD directly from WIB calendar parts.
+      // Do not round-trip a WIB-local date through toISOString(),
+      // because that can shift post-midnight dates back one day.
+      const parts = new Intl.DateTimeFormat(
+        "en-CA",
+        {
+          timeZone:"Asia/Jakarta",
+          year:"numeric",
+          month:"2-digit",
+          day:"2-digit"
+        }
+      ).formatToParts(date)
+
+      const part = type => parts.find(p => p.type === type)?.value || ""
+      const dateKey = `${part("year")}-${part("month")}-${part("day")}`
 
       if(!grouped[dateKey]){
         grouped[dateKey] = []
