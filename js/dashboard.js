@@ -1,3 +1,16 @@
+function handleDashboardQueryError(label,error){
+  if(!error) return
+
+  console.error("Dashboard gagal memuat "+label+":",error)
+
+  ;["incomeTotal","expenseTotal","grandTotal"].forEach(id=>{
+    const el=document.getElementById(id)
+    if(el) el.innerText="Gagal memuat"
+  })
+
+  throw new Error("Gagal memuat "+label+": "+(error.message || "Kesalahan database"))
+}
+
 window.dashboardData = {}
 window.selectedDates = []
 window.isCustom = false
@@ -42,11 +55,13 @@ async function loadDashboard(){
   let startISO = start.toISOString()
   let endISO = end.toISOString()
 
-  let {data:parkirHistory} = await window.supabaseClient
+  let {data:parkirHistory,error:parkirError} = await window.supabaseClient
   .from("parkir_history")
   .select("kode, checkin_at, checkout_at, total_bayar")
   .gte("checkout_at", startISO)
   .lte("checkout_at", endISO)
+
+  handleDashboardQueryError("riwayat parkir",parkirError)
 
   let {data:bulanan, error:bulananError} = await window.supabaseClient
   .from("bulanan_log")
@@ -59,22 +74,26 @@ async function loadDashboard(){
     throw new Error("Riwayat pembayaran bulanan gagal dimuat")
   }
 
-  let {data:stok} = await window.supabaseClient
+  let {data:stok,error:stokError} = await window.supabaseClient
   .from("stok_log")
   .select("*")
   .or("undone.is.null,undone.eq.false")
   .gte("created_at", startISO)
   .lte("created_at", endISO)
 
-  let {data:titipan} = await window.supabaseClient
+  handleDashboardQueryError("riwayat stok",stokError)
+
+  let {data:titipan,error:titipanError} = await window.supabaseClient
   .from("titipan_log")
   .select("*")
   .gte("created_at", startISO)
   .lte("created_at", endISO)
 
+  handleDashboardQueryError("riwayat titipan",titipanError)
+
   /* ===== MASTER STOK ===== */
 
-  let { data: stokBarang } = await window.supabaseClient
+  let { data: stokBarang,error:stokBarangError } = await window.supabaseClient
   .from("stok_barang")
   .select(`
     id,
@@ -83,11 +102,13 @@ async function loadDashboard(){
     harga_jual
   `)
 
+  handleDashboardQueryError("master stok",stokBarangError)
+
   const stokMap = window.dashboardShared.createMap(stokBarang)
 
   /* ===== MASTER TITIPAN ===== */
 
-  let { data: barangTitipan } = await window.supabaseClient
+  let { data: barangTitipan,error:barangTitipanError } = await window.supabaseClient
   .from("barang_titipan")
   .select(`
     id,
@@ -96,6 +117,8 @@ async function loadDashboard(){
     harga_jual,
     harga_penitip
   `)
+
+  handleDashboardQueryError("master titipan",barangTitipanError)
 
   const titipanMap = window.dashboardShared.createMap(barangTitipan)
 
@@ -155,8 +178,8 @@ async function loadDashboard(){
       const val = window.dashboardShared.calcStokIncome(s, barang)
       income += val
       stokIncomeTotal += val
-      if(barang?.nama_item){
-        stokIncomeItems.add(barang.nama_item)
+      if(s.nama_item_snapshot || barang?.nama_item){
+        stokIncomeItems.add(s.nama_item_snapshot || barang.nama_item)
       }
     }
 
@@ -164,8 +187,8 @@ async function loadDashboard(){
       const val = window.dashboardShared.calcStokExpense(s, barang)
       expense += val
       stokExpenseTotal += val
-      if(barang?.nama_item){
-        stokExpenseItems.add(barang.nama_item)
+      if(s.nama_item_snapshot || barang?.nama_item){
+        stokExpenseItems.add(s.nama_item_snapshot || barang.nama_item)
       }
     }
   })
@@ -184,8 +207,8 @@ async function loadDashboard(){
       titipanIncomeTotal += masuk
       titipanExpenseTotal += keluar
 
-      if(barang?.nama_item){
-        titipanItems.add(barang.nama_item)
+      if(t.nama_item_snapshot || barang?.nama_item){
+        titipanItems.add(t.nama_item_snapshot || barang.nama_item)
       }
     }
   })
