@@ -572,7 +572,7 @@ window.TitipanUI = {
       const label =
         row.jenis === "ambil" ? "Ambil" :
         row.jenis === "masuk" ? "Masuk" :
-        row.jenis === "harga" ? "Harga" : row.jenis
+        row.jenis === "harga" ? "Harga" : TitipanShared.escapeHtml(row.jenis || "Lainnya")
 
       const cls =
         row.jenis === "ambil" ? "logAmbil" :
@@ -641,7 +641,7 @@ window.TitipanUI = {
         const label =
           row.jenis === "ambil" ? "Ambil" :
           row.jenis === "masuk" ? "Masuk" :
-          row.jenis === "harga" ? "Harga" : row.jenis
+          row.jenis === "harga" ? "Harga" : TitipanShared.escapeHtml(row.jenis || "Lainnya")
 
         const cls =
           row.jenis === "ambil" ? "logAmbil" :
