@@ -76,6 +76,7 @@ jobs:
           FILE="$(ls parkir-dev-db-backup-*.tar.gz)"
           SIZE="$(du -h "$FILE" | cut -f1)"
           BODY="Backup database parkir_dev berhasil dibuat pada $(date -u '+%Y-%m-%d %H:%M UTC'). Ukuran arsip: $SIZE. Arsip disimpan sebagai GitHub Actions artifact selama 90 hari. Backup ini mencakup roles, schema, dan data database; belum mencakup file Storage. Unduh melalui tab Actions pada repository 0pal33/Parkir-app, workflow Weekly DEV database backup, lalu Artifacts. Jangan restore ke produksi."
+          export BACKUP_EMAIL_BODY="$BODY"
           node --input-type=module <<'NODE'
           const payload = {
             from: process.env.ARCHIVE_FROM_EMAIL,
@@ -97,5 +98,3 @@ jobs:
           }
           console.log("Backup notification email sent.");
           NODE
-        env:
-          BACKUP_EMAIL_BODY: ${{ env.BACKUP_EMAIL_BODY }}
