@@ -69,10 +69,7 @@ async function loadDashboard(){
   .gte("paid_at", startISO)
   .lte("paid_at", endISO)
 
-  if(bulananError){
-    console.error("Gagal memuat riwayat pembayaran bulanan:", bulananError)
-    throw new Error("Riwayat pembayaran bulanan gagal dimuat")
-  }
+  handleDashboardQueryError("riwayat pembayaran bulanan",bulananError)
 
   let {data:stok,error:stokError} = await window.supabaseClient
   .from("stok_log")
