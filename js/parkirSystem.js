@@ -53,7 +53,7 @@ SCAN RESULT
 window.onScan = async function(text){
 
 if(!text || typeof text !== "string") return
-if(!text.startsWith("Parkir-")) return
+if(!/^Parkir-\d{3}$/.test(text)) return
 if(window.scanLocked) return
 
 let nowScan = Date.now()
