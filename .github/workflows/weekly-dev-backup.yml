@@ -1,0 +1,101 @@
+name: Weekly DEV database backup
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Sunday 03:00 WIB (Saturday 20:00 UTC)
+    - cron: "0 20 * * 6"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: parkir-dev-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      ARCHIVE_FROM_EMAIL: ${{ secrets.ARCHIVE_FROM_EMAIL }}
+      ARCHIVE_TO_EMAIL: ${{ secrets.ARCHIVE_TO_EMAIL }}
+    steps:
+      - name: Validate required secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          for key in SUPABASE_DB_URL RESEND_API_KEY ARCHIVE_FROM_EMAIL ARCHIVE_TO_EMAIL; do
+            if [ -z "${!key:-}" ]; then
+              echo "::error::Missing GitHub Actions secret: $key"
+              exit 1
+            fi
+          done
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Create database dumps
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p backup
+          supabase db dump --remote="$SUPABASE_DB_URL" -f backup/roles.sql --role-only
+          supabase db dump --remote="$SUPABASE_DB_URL" -f backup/schema.sql
+          supabase db dump --remote="$SUPABASE_DB_URL" -f backup/data.sql --use-copy --data-only -x storage.buckets_vectors -x storage.vector_indexes -x storage.buckets_analytics
+          test -s backup/roles.sql
+          test -s backup/schema.sql
+          test -s backup/data.sql
+          cat > backup/README.txt <<'EOF'
+          Parkir DEV logical database backup.
+          Includes custom roles, schema, and database data exported by Supabase CLI.
+          Does NOT include Storage object binaries, Edge Function source/configuration,
+          Auth provider settings, project secrets, API keys, or platform-level settings.
+          Keep this archive private. Data dump may contain user records and password hashes.
+          Do not restore into production. Restore into a separate test project first.
+          EOF
+          sha256sum backup/*.sql > backup/SHA256SUMS
+          tar -czf "parkir-dev-db-backup-$(date -u +%Y%m%dT%H%M%SZ).tar.gz" backup
+
+      - name: Upload encrypted-at-rest GitHub artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: parkir-dev-db-backup-${{ github.run_id }}
+          path: parkir-dev-db-backup-*.tar.gz
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Send backup completion email
+        shell: bash
+        run: |
+          set -euo pipefail
+          FILE="$(ls parkir-dev-db-backup-*.tar.gz)"
+          SIZE="$(du -h "$FILE" | cut -f1)"
+          BODY="Backup database parkir_dev berhasil dibuat pada $(date -u '+%Y-%m-%d %H:%M UTC'). Ukuran arsip: $SIZE. Arsip disimpan sebagai GitHub Actions artifact selama 90 hari. Backup ini mencakup roles, schema, dan data database; belum mencakup file Storage. Unduh melalui tab Actions pada repository 0pal33/Parkir-app, workflow Weekly DEV database backup, lalu Artifacts. Jangan restore ke produksi."
+          node --input-type=module <<'NODE'
+          const payload = {
+            from: process.env.ARCHIVE_FROM_EMAIL,
+            to: [process.env.ARCHIVE_TO_EMAIL],
+            subject: "Backup mingguan parkir_dev berhasil dibuat",
+            text: process.env.BACKUP_EMAIL_BODY
+          };
+          const response = await fetch("https://api.resend.com/emails", {
+            method: "POST",
+            headers: {
+              "Authorization": `Bearer ${process.env.RESEND_API_KEY}`,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify(payload)
+          });
+          if (!response.ok) {
+            const message = await response.text();
+            throw new Error(`Resend API error ${response.status}: ${message}`);
+          }
+          console.log("Backup notification email sent.");
+          NODE
+        env:
+          BACKUP_EMAIL_BODY: ${{ env.BACKUP_EMAIL_BODY }}
