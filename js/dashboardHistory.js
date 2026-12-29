@@ -208,7 +208,8 @@ async function showDashboardHistory(type){
       qty,
       total,
       created_at,
-      jenis
+      jenis,
+      nama_item_snapshot
     `)
     .eq("jenis", mode)
     .or("undone.is.null,undone.eq.false")
@@ -268,7 +269,7 @@ async function showDashboardHistory(type){
       row:item=>`
       <tr>
         <td>
-          ${escapeHistoryHtml(item.barang?.nama_item || "-")}
+          ${escapeHistoryHtml(item.nama_item_snapshot || item.barang?.nama_item || "Barang tidak tersedia")}
         </td>
 
         <td>
@@ -315,7 +316,9 @@ async function showDashboardHistory(type){
       created_at,
       jenis,
       harga_jual_snapshot,
-      harga_penitip_snapshot
+      harga_penitip_snapshot,
+      nama_item_snapshot,
+      nama_penitip_snapshot
     `)
     .eq("jenis","ambil")
     .gte("created_at", startISO)
@@ -386,11 +389,11 @@ async function showDashboardHistory(type){
         return `
         <tr>
           <td>
-            ${escapeHistoryHtml(barang.nama_item || "-")}
+            ${escapeHistoryHtml(item.nama_item_snapshot || barang.nama_item || "Barang tidak tersedia")}
           </td>
 
           <td>
-            ${escapeHistoryHtml(barang.nama_penitip || "-")}
+            ${escapeHistoryHtml(item.nama_penitip_snapshot || item.nama_penitip || barang.nama_penitip || "Penitip tidak tersedia")}
           </td>
 
           <td>
