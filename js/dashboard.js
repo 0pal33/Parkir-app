@@ -57,6 +57,7 @@ async function loadDashboard(){
   let {data:stok} = await window.supabaseClient
   .from("stok_log")
   .select("*")
+  .or("undone.is.null,undone.eq.false")
   .gte("created_at", startISO)
   .lte("created_at", endISO)
 
