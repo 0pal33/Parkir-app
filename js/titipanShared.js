@@ -168,13 +168,8 @@ resolveImageSrc(pathOrBase64, fallback = ""){
     return fallback || ""
   }
 
-  if(v.startsWith("data:image/")){
-    return v
-  }
-
-  if(v.startsWith("http://") || v.startsWith("https://")){
-    return v
-  }
+  const direct = TitipanShared.safeImageSrc(v, "")
+  if(direct) return direct
 
   if(window.supabaseClient){
     const { data } = window.supabaseClient
