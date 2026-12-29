@@ -373,20 +373,21 @@ window.TitipanCore = {
     }
     draft.committing = true
     try {
-      let fotoPenitipPath = null
-      if (draft.foto_penitip) {
-        fotoPenitipPath = await TitipanShared.uploadDataUrlToStorage(
+      // Simpan path upload di draft agar retry setelah timeout memakai
+      // objek Storage yang sama. Hash idempotensi RPC mencakup path foto.
+      if (!draft.foto_penitip_path && draft.foto_penitip) {
+        draft.foto_penitip_path = await TitipanShared.uploadDataUrlToStorage(
           draft.foto_penitip,
           `titipan/${draft.session_id}/penitip`
         )
       }
+      const fotoPenitipPath = draft.foto_penitip_path || null
 
       const items = []
       for (let index = 0; index < draft.items.length; index++) {
         const item = draft.items[index]
-        let fotoBarangPath = null
-        if (item.foto_barang) {
-          fotoBarangPath = await TitipanShared.uploadDataUrlToStorage(
+        if (!item.foto_barang_path && item.foto_barang) {
+          item.foto_barang_path = await TitipanShared.uploadDataUrlToStorage(
             item.foto_barang,
             `titipan/${draft.session_id}/barang-${index + 1}`
           )
@@ -397,7 +398,7 @@ window.TitipanCore = {
           qty: Number(item.qty),
           harga_jual: Number(item.harga_jual),
           harga_penitip: Number(item.harga_penitip),
-          foto_barang_path: fotoBarangPath
+          foto_barang_path: item.foto_barang_path || null
         })
       }
 
