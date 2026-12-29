@@ -68,16 +68,21 @@ this.loadDashboard()
 
 async loadDashboard(){
 
+const now=this.nowWIB()
+const todayKey=StokShared.wibDateKey(now)
+const startISO=new Date(`${todayKey}T00:00:00+07:00`).toISOString()
+const endISO=new Date(Date.parse(startISO)+86400000).toISOString()
+
 const {data}=await window.supabaseClient
 .from("stok_log")
 .select("*")
 .or("undone.is.null,undone.eq.false")
+.gte("created_at",startISO)
+.lt("created_at",endISO)
 .order("created_at",{ascending:false})
-.limit(500)
 
 let masuk=0
 let keluar=0
-let now=this.nowWIB()
 
 ;(data||[]).forEach(i=>{
 let t=new Date(i.created_at)
