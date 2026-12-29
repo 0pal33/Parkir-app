@@ -48,11 +48,16 @@ async function loadDashboard(){
   .gte("checkout_at", startISO)
   .lte("checkout_at", endISO)
 
-  let {data:bulanan} = await window.supabaseClient
-  .from("bulanan")
-  .select("last_paid_at, last_paid_amount")
-  .gte("last_paid_at", startISO)
-  .lte("last_paid_at", endISO)
+  let {data:bulanan, error:bulananError} = await window.supabaseClient
+  .from("bulanan_log")
+  .select("nama, motor, nominal, paid_at, paid_until, source")
+  .gte("paid_at", startISO)
+  .lte("paid_at", endISO)
+
+  if(bulananError){
+    console.error("Gagal memuat riwayat pembayaran bulanan:", bulananError)
+    throw new Error("Riwayat pembayaran bulanan gagal dimuat")
+  }
 
   let {data:stok} = await window.supabaseClient
   .from("stok_log")
