@@ -1069,6 +1069,14 @@ window.TitipanCore = {
   async commitArrivalDraft(){
     const draft = TitipanState.arrivalDraft
     if (!draft) return
+    if (draft.committing) return
+
+    if (!Array.isArray(draft.items) || draft.items.length === 0) {
+      alert("Belum ada barang dalam sesi kedatangan")
+      return
+    }
+
+    draft.committing = true
 
     try {
       let fotoBuktiPath = null
@@ -1081,45 +1089,50 @@ window.TitipanCore = {
           )
       }
 
-      for (const row of draft.items) {
-        const { data, error } =
-          await window.supabaseClient.rpc(
-            "proses_kedatangan_titipan",
-            {
-              p_item_id: row.item_id,
-              p_qty_terjual: Number(row.qty || 0),
-              p_qty_titip_baru: Number(row.qty_baru || 0),
-              p_session_id: draft.session_id,
-              p_nama_penitip: row.nama_penitip,
-              p_foto_bukti_path: fotoBuktiPath
-            }
-          )
+      const items = draft.items.map(row => ({
+        item_id: row.item_id,
+        qty_terjual: Number(row.qty || 0),
+        qty_titip_baru: Number(row.qty_baru || 0)
+      }))
 
-        if (error) throw error
+      const { data, error } =
+        await window.supabaseClient.rpc(
+          "proses_kedatangan_titipan_batch",
+          {
+            p_session_id: draft.session_id,
+            p_nama_penitip: draft.penitip || draft.items[0]?.nama_penitip,
+            p_foto_bukti_path: fotoBuktiPath,
+            p_items: items
+          }
+        )
 
-        if (!data?.success) {
-          throw new Error("Proses kedatangan gagal")
-        }
+      if (error) throw error
+      if (!data?.success) {
+        throw new Error("Proses kedatangan gagal")
       }
 
       TitipanState.arrivalDraft = null
-
       TitipanUI.closeModal()
 
       await this.loadData()
       await this.renderDashboard()
 
       TitipanUI.showToast(
-        "Kedatangan penitip berhasil disimpan"
+        data.duplicate
+          ? "Sesi kedatangan sudah pernah tersimpan"
+          : "Kedatangan penitip berhasil disimpan"
       )
 
     } catch (err) {
       console.error("commitArrivalDraft error:", err)
-
       alert(
         "Gagal simpan kedatangan: " +
-        err.message
+        (err?.message || "Kesalahan tidak diketahui")
       )
+    } finally {
+      if (TitipanState.arrivalDraft === draft) {
+        draft.committing = false
+      }
     }
   },
 
