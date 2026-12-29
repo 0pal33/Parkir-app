@@ -290,7 +290,7 @@ window.TitipanUI = {
 
         <div class="rowBtn">
           <button class="green" onclick="TitipanCore.saveArrivalItem()">Simpan</button>
-          <button class="red" onclick="TitipanCore.renderList()">Batal</button>
+          <button class="red" onclick="TitipanCore.cancelArrivalDraft()">Batal</button>
         </div>
       </div>
     `
