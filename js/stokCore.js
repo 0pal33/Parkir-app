@@ -468,57 +468,23 @@ try{
 
 async resetQtyStok(){
 
-  const ok = confirm(
-    "Reset qty semua barang stok menjadi 0?\n\nAksi ini tidak akan dihitung sebagai penjualan."
-  )
-
+  const ok=confirm("Reset qty semua barang stok menjadi 0?\n\nAksi ini akan dicatat di riwayat stok.")
   if(!ok) return
 
   try{
+    const {data,error}=await window.supabaseClient.rpc("stok_reset_semua_qty")
+    if(error) throw error
+    if(!data?.success) throw new Error("Reset qty stok gagal")
 
-    const { data: items, error } = await window.supabaseClient
-    .from("stok_barang")
-    .select("id")
-    .eq("barang_dihitung", true)
-
-    if(error){
-      alert("Gagal ambil data stok: " + error.message)
-      return
-    }
-
-    if(!items || items.length === 0){
-      alert("Tidak ada barang stok yang bisa direset")
-      return
-    }
-
-    const ids = items.map(item => item.id)
-
-    const { error: updateError } = await window.supabaseClient
-    .from("stok_barang")
-    .update({
-      qty: 0,
-      updated_at: new Date().toISOString()
-    })
-    .in("id", ids)
-
-    if(updateError){
-      alert("Gagal reset qty: " + updateError.message)
-      return
-    }
-
-    STOK.LAST_UNDO = null
-    STOK.LAST_ORDER = []
-    localStorage.removeItem("STOK.LAST_ORDER")
-
-    await StokCore.loadData(true)
-
+    STOK.LAST_UNDO=null
+    this.clearOrder()
+    await this.loadData(true)
     alert("Qty stok berhasil direset ke 0")
-
   }catch(err){
-    alert("Gagal reset qty stok: " + err.message)
-    console.log(err)
+    console.error("resetQtyStok error:",err)
+    alert("Gagal reset qty stok: "+(err?.message||"Kesalahan tidak diketahui"))
   }
-},
+}
 
 openPesan(){
 
