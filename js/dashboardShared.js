@@ -185,7 +185,7 @@ window.dashboardShared = {
   },
 
   calcBulananIncome(log){
-    return Number(log?.last_paid_amount || 0)
+    return Number(log?.nominal ?? log?.last_paid_amount ?? 0)
   },
 
   /* =========================
