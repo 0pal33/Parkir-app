@@ -11,7 +11,7 @@ create or replace function public.titipan_tambah_batch(
   p_session_id uuid, p_foto_penitip_path text, p_items jsonb
 ) returns json language plpgsql security definer set search_path = '' as $$
 declare
-  v jsonb; v_id uuid; v_now timestamp without time zone; v_count integer := 0;
+  v jsonb; v_id uuid; v_now timestamptz := clock_timestamp(); v_count integer := 0;
   v_inserted integer; v_hash text; v_nama text; v_penitip text;
   v_qty integer; v_jual integer; v_penitip_harga integer; v_foto_barang text;
 begin
@@ -32,7 +32,6 @@ begin
   if exists(select 1 from public.titipan_log where session_id=p_session_id) then
     raise exception 'Session ID sudah memiliki log; periksa transaksi sebelum mengulang';
   end if;
-  v_now := clock_timestamp() at time zone 'Asia/Jakarta';
   for v in select value from jsonb_array_elements(p_items) loop
     v_nama := nullif(trim(v->>'nama_item'),'');
     v_penitip := nullif(trim(v->>'nama_penitip'),'');
@@ -43,7 +42,7 @@ begin
       raise exception 'Data salah satu barang titipan tidak valid';
     end if;
     insert into public.barang_titipan(nama_item,nama_penitip,qty,harga_jual,harga_penitip,foto_penitip_path,foto_barang_path,foto_penitip,foto_barang,session_id,created_at,updated_at)
-    values(v_nama,v_penitip,v_qty,v_jual,v_penitip_harga,p_foto_penitip_path,v_foto_barang,null,null,p_session_id,v_now,v_now)
+    values(v_nama,v_penitip,v_qty,v_jual,v_penitip_harga,p_foto_penitip_path,v_foto_barang,null,null,p_session_id,v_now,v_now at time zone 'Asia/Jakarta')
     returning id into v_id;
     insert into public.titipan_log(session_id,item_id,jenis,qty,total,nama_penitip,foto_penitip_path,foto_bukti_path,foto_penitip,foto_bukti,created_at)
     values(p_session_id,v_id,'masuk',v_qty,0,v_penitip,p_foto_penitip_path,coalesce(v_foto_barang,p_foto_penitip_path),null,null,v_now);
