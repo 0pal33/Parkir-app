@@ -2,9 +2,6 @@ name: Weekly DEV database backup
 
 on:
   workflow_dispatch:
-  schedule:
-    # Sunday 03:00 WIB (Saturday 20:00 UTC)
-    - cron: "0 20 * * 6"
 
 permissions:
   contents: read
@@ -15,6 +12,9 @@ concurrency:
 
 jobs:
   backup:
+    if: github.ref == 'refs/heads/dev'
+    environment:
+      name: parkir-dev
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
