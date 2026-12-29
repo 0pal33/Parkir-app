@@ -82,7 +82,16 @@ hideAll()
 let result=document.getElementById("resultBox")
 if(result) result.innerHTML="Memproses..."
 
-let kode=text
+let kode=String(text || "").trim()
+
+// QR parkir hanya menerima format resmi Parkir-000 sampai Parkir-999.
+if(!/^Parkir-\d{3}$/.test(kode)){
+  if(result){
+    result.textContent="QR tidak valid. Gunakan kode Parkir- diikuti 3 angka."
+  }
+  showResult()
+  return
+}
 
 const {data,error}=await window.supabaseClient
 .from("parkir")
