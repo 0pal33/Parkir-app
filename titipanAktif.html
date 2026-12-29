@@ -113,29 +113,37 @@ let allData = []
 
 function render(data){
 
-let el = document.getElementById("list")
+  const el = document.getElementById("list")
+  const totalEl = document.getElementById("totalQty")
 
-if(!data.length){
-  el.innerHTML = "Kosong"
-  return
-}
+  if(!data.length){
+    el.textContent = "Kosong"
+    totalEl.textContent = "Total: 0"
+    return
+  }
 
-let html = ""
-let total = 0
+  let total = 0
+  const fragment = document.createDocumentFragment()
 
-data.forEach(i=>{
-  total += Number(i.qty || 0)
+  data.forEach(i=>{
+    const qty = Number(i.qty || 0)
+    total += qty
 
-  html += `
-    <div class="row">
-      <span>${i.nama_item}</span>
-      <b>${i.qty}</b>
-    </div>
-  `
-})
+    const row = document.createElement("div")
+    row.className = "row"
 
-el.innerHTML = html
-document.getElementById("totalQty").innerText = "Total: " + total
+    const name = document.createElement("span")
+    name.textContent = i.nama_item || "-"
+
+    const quantity = document.createElement("b")
+    quantity.textContent = String(qty)
+
+    row.append(name,quantity)
+    fragment.appendChild(row)
+  })
+
+  el.replaceChildren(fragment)
+  totalEl.textContent = "Total: " + total
 
 }
 
@@ -162,7 +170,7 @@ document.getElementById("search").addEventListener("input",function(){
 let val = this.value.toLowerCase()
 
 let filtered = allData.filter(i=>
-  i.nama_item.toLowerCase().includes(val)
+  String(i.nama_item || "").toLowerCase().includes(val)
 )
 
 render(filtered)
