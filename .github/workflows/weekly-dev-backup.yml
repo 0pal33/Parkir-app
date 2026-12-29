@@ -82,7 +82,13 @@ jobs:
           node --input-type=module <<'NODE'
           import { readFile } from "node:fs/promises";
           const bytes = await readFile(process.env.BACKUP_FILE);
-          const url = `${process.env.SUPABASE_URL}/storage/v1/object/db-backups/${process.env.BACKUP_OBJECT_NAME.split("/").map(encodeURIComponent).join("/")}`;
+          const base = new URL(process.env.SUPABASE_URL);
+          if (!["vvfaeybdbgsvhifxfzsg.supabase.co"].includes(base.hostname)) {
+            throw new Error(`SUPABASE_URL host is not the DEV project: ${base.hostname}`);
+          }
+          const objectPath = process.env.BACKUP_OBJECT_NAME.split("/").map(encodeURIComponent).join("/");
+          const url = new URL(`/storage/v1/object/db-backups/${objectPath}`, base.origin);
+          console.log(`Uploading encrypted backup to Supabase Storage host: ${base.hostname}`);
           const response = await fetch(url, {
             method: "POST",
             headers: {
