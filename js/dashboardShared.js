@@ -200,9 +200,12 @@ window.dashboardShared = {
 
   calcStokIncome(log, barang){
 
-    const total = Number(log?.total || 0)
-    if(total > 0) return total
+    // A stored zero is a valid historical amount, not a missing value.
+    if(log?.total !== null && log?.total !== undefined){
+      return Number(log.total) || 0
+    }
 
+    // Legacy fallback only when no transaction amount was stored.
     const qty = Number(log?.qty || 0)
     const hargaJual = Number(barang?.harga_jual || 0)
 
@@ -211,9 +214,12 @@ window.dashboardShared = {
 
   calcStokExpense(log, barang){
 
-    const total = Number(log?.total || 0)
-    if(total > 0) return total
+    // A stored zero is a valid historical amount, not a missing value.
+    if(log?.total !== null && log?.total !== undefined){
+      return Number(log.total) || 0
+    }
 
+    // Legacy fallback only when no transaction amount was stored.
     const qty = Number(log?.qty || 0)
     const hargaBeli = Number(barang?.harga_beli || 0)
 
@@ -239,9 +245,18 @@ window.dashboardShared = {
 
   calcTitipanExpense(log, barang){
 
-    const total = Number(log?.total || 0)
-    if(total > 0) return total
+    // RPC stores the payout total at transaction time, including legitimate zero.
+    if(log?.total !== null && log?.total !== undefined){
+      return Number(log.total) || 0
+    }
 
+    // Prefer a stored snapshot if a legacy row has no total.
+    if(log?.harga_penitip_snapshot !== null &&
+       log?.harga_penitip_snapshot !== undefined){
+      return Number(log.harga_penitip_snapshot || 0) * Number(log?.qty || 0)
+    }
+
+    // Last-resort fallback for legacy rows without any historical price.
     const qty = Number(log?.qty || 0)
     const hargaPenitip = Number(barang?.harga_penitip || 0)
 
