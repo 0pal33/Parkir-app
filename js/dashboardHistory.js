@@ -203,6 +203,7 @@ async function showDashboardHistory(type){
       jenis
     `)
     .eq("jenis", mode)
+    .or("undone.is.null,undone.eq.false")
     .gte("created_at",startISO)
     .lte("created_at",endISO)
     .order("created_at",{
