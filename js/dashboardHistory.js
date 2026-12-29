@@ -187,8 +187,8 @@ async function showDashboardHistory(type){
 
     titleEl.innerText =
       type === "stok-income"
-      ? "Riwayat Stok Masuk"
-      : "Riwayat Stok Keluar"
+      ? "Riwayat Penjualan Stok"
+      : "Riwayat Pembelian Stok"
 
     const {
       data: stokLog,
@@ -252,7 +252,7 @@ async function showDashboardHistory(type){
       columns:[
         "Nama",
         "Total",
-        type==="stok-income" ? "Masuk" : "Keluar",
+        type==="stok-income" ? "Terjual" : "Direstok",
         "Waktu"
       ],
 
