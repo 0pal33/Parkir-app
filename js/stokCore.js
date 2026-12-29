@@ -145,9 +145,16 @@ STOK.dragSaveTimeout = setTimeout(async ()=>{
       urutan: index + 1
     }))
 
-    await window.supabaseClient
-    .from("stok_barang")
-    .upsert(updates, { onConflict: 'id' })
+    const {data,error} = await window.supabaseClient.rpc(
+      "stok_simpan_urutan",
+      {p_items:updates}
+    )
+    if(error) {
+      console.error("Gagal menyimpan urutan stok:",error)
+      alert("Gagal menyimpan urutan: "+error.message)
+      return
+    }
+    if(!data?.success) throw new Error("Urutan stok gagal disimpan")
 
     await StokCore.loadData()
 
@@ -255,49 +262,8 @@ try {
 }
 },
 
-async undoItem(id){
-
-if(!STOK.LAST_UNDO || STOK.LAST_UNDO.id!==id){
-return // diam saja
-}
-
-await window.supabaseClient
-.from("stok_barang")
-.update({
-qty:STOK.LAST_UNDO.qty,
-harga_jual:STOK.LAST_UNDO.harga_jual,
-harga_beli:STOK.LAST_UNDO.harga_beli,
-updated_at:new Date().toISOString()
-})
-.eq("id",id)
-
-/* hapus log jual terakhir */
-
-if(STOK.LAST_UNDO.log_qty>0){
-
-const {data}=await window.supabaseClient
-.from("stok_log")
-.select("id")
-.eq("item_id",id)
-.eq("jenis","jual")
-.eq("qty",STOK.LAST_UNDO.log_qty)
-.eq("total",STOK.LAST_UNDO.log_total)
-.order("created_at",{ascending:false})
-.limit(1)
-
-if(data && data.length){
-
-await window.supabaseClient
-.from("stok_log")
-.delete()
-.eq("id",data[0].id)
-
-}
-
-}
-
-STOK.LAST_UNDO=null
-StokCore.loadData()
+async undoItem(){
+  alert("Undo stok sementara dinonaktifkan. Transaksi stok harus dibalik melalui prosedur audit agar riwayat tetap konsisten.")
 },
 
 klikDots(e,el){
@@ -325,13 +291,18 @@ if(!ok){
   return
 }
 
-await window.supabaseClient
-.from("stok_barang")
-.delete()
-.eq("id",id)
+const {data,error}=await window.supabaseClient.rpc(
+  "stok_hapus_barang",
+  {p_item_id:id}
+)
+if(error) {
+  alert("Gagal menghapus barang: "+error.message)
+  return
+}
+if(!data?.success) throw new Error("Penghapusan barang gagal")
 
 STOK.isDeleting = false
-StokCore.loadData()
+await StokCore.loadData()
 },
 
 formTambah(){
@@ -447,14 +418,21 @@ try{
   updated_at: new Date().toISOString()
 }
 
-  const { error } = await window.supabaseClient
-  .from("stok_barang")
-  .insert(payload)
+  const {data,error} = await window.supabaseClient.rpc(
+    "stok_tambah_barang",
+    {
+      p_nama_item: payload.nama_item,
+      p_qty: payload.qty,
+      p_harga_beli: payload.harga_beli,
+      p_harga_jual: payload.harga_jual,
+      p_qty_pesan: payload.qty_pesan,
+      p_barang_dihitung: payload.barang_dihitung,
+      p_urutan: payload.urutan
+    }
+  )
 
-  if(error){
-    alert(error.message)
-    return
-  }
+  if(error) throw error
+  if(!data?.success) throw new Error("Tambah barang stok gagal")
 
   await StokCore.loadData(true)
 
