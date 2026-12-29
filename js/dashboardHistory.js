@@ -1,3 +1,13 @@
+function escapeHistoryHtml(value){
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#39;"
+  })[char])
+}
+
 window.dashboardHistoryOpen = false
 
 function hideDashboardForHistory(){
@@ -101,7 +111,7 @@ async function showDashboardHistory(type){
       ],
       row:item=>`
       <tr>
-        <td>${item.kode || "-"}</td>
+        <td>${escapeHistoryHtml(item.kode || "-")}</td>
         <td>Rp ${window.dashboardShared.formatRupiah(
           window.dashboardShared.calcParkirIncome(item)
         )}</td>
@@ -148,8 +158,8 @@ async function showDashboardHistory(type){
       ],
       row:item=>`
       <tr>
-        <td>${item.nama || "-"}</td>
-        <td>${item.motor || "-"}</td>
+        <td>${escapeHistoryHtml(item.nama || "-")}</td>
+        <td>${escapeHistoryHtml(item.motor || "-")}</td>
         <td>
           Rp ${window.dashboardShared.formatRupiah(
             window.dashboardShared.calcBulananIncome(item)
@@ -249,7 +259,7 @@ async function showDashboardHistory(type){
       row:item=>`
       <tr>
         <td>
-          ${item.barang?.nama_item || "-"}
+          ${escapeHistoryHtml(item.barang?.nama_item || "-")}
         </td>
 
         <td>
@@ -365,11 +375,11 @@ async function showDashboardHistory(type){
         return `
         <tr>
           <td>
-            ${barang.nama_item || "-"}
+            ${escapeHistoryHtml(barang.nama_item || "-")}
           </td>
 
           <td>
-            ${barang.nama_penitip || "-"}
+            ${escapeHistoryHtml(barang.nama_penitip || "-")}
           </td>
 
           <td>
@@ -420,7 +430,7 @@ function renderHistoryTable({
 
     html += `
     <div class="historyDate">
-      ${window.dashboardShared.formatTanggal(date)}
+      ${escapeHistoryHtml(window.dashboardShared.formatTanggal(date))}
     </div>
 
     <table class="historyTable">
