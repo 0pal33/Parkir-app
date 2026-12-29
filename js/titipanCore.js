@@ -63,23 +63,7 @@ window.TitipanCore = {
         .order("nama_item", { ascending: true }),
 
       window.supabaseClient
-        .from("titipan_log")
-        .select(`
-          item_id,
-          qty,
-          created_at,
-          foto_penitip,
-          foto_bukti,
-          foto_penitip_path,
-          foto_bukti_path,
-          session_id,
-          nama_penitip,
-          jenis,
-          total
-        `)
-        .eq("jenis", "masuk")
-        .order("created_at", { ascending: false })
-        .limit(1000)
+        .rpc("titipan_last_masuk")
     ])
 
     TitipanState.data = barang || []
@@ -382,11 +366,14 @@ window.TitipanCore = {
 
   async commitAddDraft(){
     const draft = TitipanState.addDraft
-    if (!draft) return
-
+    if (!draft || draft.committing) return
+    if (!Array.isArray(draft.items) || draft.items.length === 0) {
+      alert("Belum ada barang dalam sesi titipan")
+      return
+    }
+    draft.committing = true
     try {
       let fotoPenitipPath = null
-
       if (draft.foto_penitip) {
         fotoPenitipPath = await TitipanShared.uploadDataUrlToStorage(
           draft.foto_penitip,
@@ -394,72 +381,49 @@ window.TitipanCore = {
         )
       }
 
-      for (const item of draft.items) {
-        const now = TitipanShared.formatDbTimestampWIB(new Date())
-
+      const items = []
+      for (let index = 0; index < draft.items.length; index++) {
+        const item = draft.items[index]
         let fotoBarangPath = null
-
         if (item.foto_barang) {
           fotoBarangPath = await TitipanShared.uploadDataUrlToStorage(
             item.foto_barang,
-            `titipan/${draft.session_id}/barang`
+            `titipan/${draft.session_id}/barang-${index + 1}`
           )
         }
-
-        const payload = {
-          session_id: draft.session_id,
+        items.push({
           nama_item: item.nama_item,
           nama_penitip: item.nama_penitip,
-          qty: item.qty,
-          harga_jual: item.harga_jual,
-          harga_penitip: item.harga_penitip,
-          foto_penitip_path: fotoPenitipPath,
-          foto_barang_path: fotoBarangPath,
-          foto_penitip: null,
-          foto_barang: null,
-          created_at: now,
-          updated_at: now
-        }
-
-        const { data: inserted, error: insertError } =
-          await window.supabaseClient
-            .from("barang_titipan")
-            .insert(payload)
-            .select("id")
-            .single()
-
-        if (insertError) throw insertError
-
-        const { error: logError } =
-          await window.supabaseClient
-            .from("titipan_log")
-            .insert({
-              session_id: draft.session_id,
-              item_id: inserted.id,
-              jenis: "masuk",
-              qty: item.qty,
-              total: 0,
-              nama_penitip: item.nama_penitip,
-              foto_penitip_path: fotoPenitipPath,
-              foto_bukti_path: fotoBarangPath || fotoPenitipPath,
-              foto_penitip: null,
-              foto_bukti: null,
-              created_at: now
-            })
-
-        if (logError) throw logError
+          qty: Number(item.qty),
+          harga_jual: Number(item.harga_jual),
+          harga_penitip: Number(item.harga_penitip),
+          foto_barang_path: fotoBarangPath
+        })
       }
+
+      const {data,error} = await window.supabaseClient.rpc(
+        "titipan_tambah_batch",
+        {
+          p_session_id: draft.session_id,
+          p_foto_penitip_path: fotoPenitipPath,
+          p_items: items
+        }
+      )
+      if (error) throw error
+      if (!data?.success) throw new Error("Tambah titipan gagal")
 
       TitipanState.addDraft = null
       TitipanUI.closeModal()
-
       await this.loadData()
       await this.renderDashboard()
-
-      TitipanUI.showToast("Barang berhasil ditambahkan")
-
+      TitipanUI.showToast(data.duplicate
+        ? "Sesi titipan sudah pernah tersimpan"
+        : "Barang berhasil ditambahkan")
     } catch (err) {
-      alert("Gagal simpan titipan: " + err.message)
+      console.error("commitAddDraft error:",err)
+      alert("Gagal simpan titipan: "+(err?.message || "Kesalahan tidak diketahui"))
+    } finally {
+      if (TitipanState.addDraft === draft) draft.committing = false
     }
   },
 
@@ -1274,31 +1238,16 @@ window.TitipanCore = {
 
     if (!ok) return
 
-    const { error: logError } =
-      await window.supabaseClient
-        .from("titipan_log")
-        .delete()
-        .eq("item_id", id)
-
-    if (logError) {
-      alert(
-        "Gagal hapus log: " +
-        logError.message
-      )
+    const {data,error} = await window.supabaseClient.rpc(
+      "titipan_hapus_barang",
+      {p_item_id:id}
+    )
+    if (error) {
+      alert("Gagal hapus barang: "+error.message)
       return
     }
-
-    const { error } =
-      await window.supabaseClient
-        .from("barang_titipan")
-        .delete()
-        .eq("id", id)
-
-    if (error) {
-      alert(
-        "Gagal hapus barang: " +
-        error.message
-      )
+    if (!data?.success) {
+      alert("Penghapusan barang titipan gagal")
       return
     }
 
