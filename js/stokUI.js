@@ -59,7 +59,7 @@ html+=`
   <!-- NAMA -->
   <div style="flex:1">
     <div class="nama"
-      onclick="StokCore.editNama('${StokShared.escapeJs(i.id)}','${StokShared.escapeJs(i.nama_item)}')">
+      onclick="StokCore.editNama('${StokShared.escapeJs(i.id)}','${StokShared.escapeHtml(StokShared.escapeJs(i.nama_item))}')">
       ${StokShared.escapeHtml(i.nama_item)}
     </div>
 
