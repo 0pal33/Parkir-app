@@ -166,6 +166,21 @@ formatHari(dateString){
   
   storageBucket: "titipan-images",
 
+safeImageSrc(value, fallback = ""){
+  const v = String(value || "").trim()
+  if (!v) return fallback || ""
+
+  // Foto kamera hanya menerima format raster; SVG tidak diterima.
+  if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(v)) return v
+
+  try {
+    const url = new URL(v)
+    if (url.protocol === "https:" || url.protocol === "http:") return url.href
+  } catch (e) {}
+
+  return fallback || ""
+},
+
 resolveImageSrc(pathOrBase64, fallback = ""){
   const v = String(pathOrBase64 || "").trim()
 
