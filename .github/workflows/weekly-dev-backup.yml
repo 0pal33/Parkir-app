@@ -103,7 +103,7 @@ jobs:
           rm -f "$ARCHIVE"
           unset BACKUP_ENCRYPTION_PASSPHRASE
 
-      - name: Email encrypted backup parts and verify delivery
+      - name: Submit encrypted backup email parts to Resend
         shell: bash
         run: |
           set -euo pipefail
@@ -114,6 +114,6 @@ jobs:
         if: success()
         shell: bash
         run: |
-          echo "Backup archive was delivered and delivery confirmed."
+          echo "Backup archive was accepted by Resend; final recipient delivery must be checked separately."
           echo "No database rows or Storage objects have been deleted in this initial rollout."
-          echo "Retention cleanup will be enabled only after the first delivered archive has been checked."
+          echo "No retention cleanup is enabled. Restore validation is still required before any deletion."
