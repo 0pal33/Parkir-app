@@ -1,7 +1,15 @@
-name: Weekly DEV database backup
+name: Weekly DEV database and Storage email backup
 
 on:
+  push:
+    branches:
+      - dev
+    paths:
+      - ".github/workflows/weekly-dev-backup.yml"
+      - "scripts/backup-dev.mjs"
   workflow_dispatch:
+  schedule:
+    - cron: "0 2 * * 1"
 
 permissions:
   contents: read
@@ -12,125 +20,100 @@ concurrency:
 
 jobs:
   backup:
-    if: github.ref == 'refs/heads/dev'
+    if: github.ref == 'refs/heads/dev' || (github.event_name == 'schedule' && github.ref == 'refs/heads/main')
     environment:
       name: parkir-dev
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
       ARCHIVE_FROM_EMAIL: ${{ secrets.ARCHIVE_FROM_EMAIL }}
-      ARCHIVE_TO_EMAIL: ${{ secrets.ARCHIVE_TO_EMAIL }}
       BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+
     steps:
-      - name: Validate required secrets
+      - name: Checkout DEV backup code
+        uses: actions/checkout@v4
+
+      - name: Validate secrets and enforce DEV project
         shell: bash
         run: |
           set -euo pipefail
-          for key in SUPABASE_DB_URL SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY RESEND_API_KEY ARCHIVE_FROM_EMAIL ARCHIVE_TO_EMAIL BACKUP_ENCRYPTION_PASSPHRASE; do
+          for key in SUPABASE_DB_URL SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY RESEND_API_KEY ARCHIVE_FROM_EMAIL BACKUP_ENCRYPTION_PASSPHRASE; do
             if [ -z "${!key:-}" ]; then
               echo "::error::Missing GitHub Actions secret: $key"
               exit 1
             fi
           done
+          node -e 'const u = new URL(process.env.SUPABASE_URL); if (u.protocol !== "https:" || u.hostname !== "vvfaeybdbgsvhifxfzsg.supabase.co") process.exit(1);'
+          echo "Confirmed: backup target is parkir_dev only."
 
       - name: Install Supabase CLI
-        uses: supabase/setup-cli@v1
+        uses: supabase/setup-cli@v3
         with:
-          version: latest
+          version: v2.stable
 
-      - name: Create database dumps
+      - name: Dump DEV database
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p backup
-          supabase db dump --remote="$SUPABASE_DB_URL" -f backup/roles.sql --role-only
-          supabase db dump --remote="$SUPABASE_DB_URL" -f backup/schema.sql
-          supabase db dump --remote="$SUPABASE_DB_URL" -f backup/data.sql --use-copy --data-only -x storage.buckets_vectors -x storage.vector_indexes -x storage.buckets_analytics
+          supabase db dump --db-url="$SUPABASE_DB_URL" -f backup/roles.sql --role-only
+          supabase db dump --db-url="$SUPABASE_DB_URL" -f backup/schema.sql
+          supabase db dump --db-url="$SUPABASE_DB_URL" -f backup/data.sql --use-copy --data-only -x storage.buckets_vectors -x storage.vector_indexes -x storage.buckets_analytics
           test -s backup/roles.sql
           test -s backup/schema.sql
           test -s backup/data.sql
+
+      - name: Download every file from DEV titipan-images Storage
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/backup-dev.mjs download-storage
+          test -s backup/storage-manifest.json
+          test -d backup/storage/titipan-images
+
+      - name: Package and encrypt complete backup
+        shell: bash
+        run: |
+          set -euo pipefail
           cat > backup/README.txt <<'EOF'
-          Parkir DEV logical database backup.
-          Includes custom roles, schema, and database data exported by Supabase CLI.
-          Does NOT include Storage object binaries, Edge Function source/configuration,
-          Auth provider settings, project secrets, API keys, or platform-level settings.
-          Keep this archive private. Data dump may include user records and password hashes.
-          Restore only into a separate test project, never directly into production.
-          Archive encryption: OpenSSL AES-256-CBC with PBKDF2 and 600000 iterations.
+          WAYAHE DEV BACKUP - parkir_dev
+          This archive contains:
+          - Supabase CLI logical dump: database roles, schema, and database data.
+          - All files downloaded from the DEV Storage bucket titipan-images.
+          - storage-manifest.json with object paths, byte sizes, content types, and SHA-256 hashes.
+          - SHA256SUMS for the dump files and storage manifest.
+          This archive is encrypted before email delivery.
+          Restore only to a separate recovery/test project after checking the target.
+          It is NOT a complete clone of Supabase project settings: it does not include
+          Auth provider settings, project secrets/API keys, Edge Function source/configuration,
+          custom domains, or platform-level settings.
+          Keep the archive and BACKUP_ENCRYPTION_PASSPHRASE private and stored separately.
           EOF
-          sha256sum backup/*.sql > backup/SHA256SUMS
-          ARCHIVE="parkir-dev-db-backup-$(date -u +%Y%m%dT%H%M%SZ).tar.gz"
+          sha256sum backup/roles.sql backup/schema.sql backup/data.sql backup/storage-manifest.json > backup/SHA256SUMS
+          ARCHIVE="parkir-dev-backup-$(date -u +%Y%m%dT%H%M%SZ).tar.gz"
           ENCRYPTED="$ARCHIVE.enc"
           tar -czf "$ARCHIVE" backup
           openssl enc -aes-256-cbc -salt -pbkdf2 -iter 600000 -in "$ARCHIVE" -out "$ENCRYPTED" -pass env:BACKUP_ENCRYPTION_PASSPHRASE
           test -s "$ENCRYPTED"
+          sha256sum "$ENCRYPTED"
           rm -f "$ARCHIVE"
           unset BACKUP_ENCRYPTION_PASSPHRASE
 
-      - name: Upload archive to private Supabase Storage
+      - name: Email encrypted backup parts and verify delivery
         shell: bash
         run: |
           set -euo pipefail
-          FILE="$(ls parkir-dev-db-backup-*.tar.gz.enc)"
-          OBJECT_NAME="weekly/$(basename "$FILE")"
-          export BACKUP_FILE="$FILE"
-          export BACKUP_OBJECT_NAME="$OBJECT_NAME"
-          node --input-type=module <<'NODE'
-          import { readFile } from "node:fs/promises";
-          const bytes = await readFile(process.env.BACKUP_FILE);
-          const base = new URL(process.env.SUPABASE_URL);
-          if (!["vvfaeybdbgsvhifxfzsg.supabase.co"].includes(base.hostname)) {
-            throw new Error(`SUPABASE_URL host is not the DEV project: ${base.hostname}`);
-          }
-          const objectPath = process.env.BACKUP_OBJECT_NAME.split("/").map(encodeURIComponent).join("/");
-          const url = new URL(`/storage/v1/object/db-backups/${objectPath}`, base.origin);
-          console.log(`Uploading encrypted backup to Supabase Storage host: ${base.hostname}`);
-          const response = await fetch(url, {
-            method: "POST",
-            headers: {
-              "apikey": process.env.SUPABASE_SERVICE_ROLE_KEY,
-              "Authorization": `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
-              "Content-Type": "application/octet-stream",
-              "x-upsert": "false"
-            },
-            body: bytes
-          });
-          if (!response.ok) {
-            throw new Error(`Private Storage upload failed (${response.status}): ${await response.text()}`);
-          }
-          console.log("Private backup archive uploaded.");
-          NODE
+          FILE="$(ls parkir-dev-backup-*.tar.gz.enc)"
+          node scripts/backup-dev.mjs send-email "$FILE"
 
-      - name: Send backup completion email
+      - name: Retention status
+        if: success()
         shell: bash
         run: |
-          set -euo pipefail
-          FILE="$(ls parkir-dev-db-backup-*.tar.gz.enc)"
-          SIZE="$(du -h "$FILE" | cut -f1)"
-          BACKUP_OBJECT_NAME="weekly/$(basename "$FILE")"
-          BODY="Backup database parkir_dev terenkripsi berhasil dibuat pada $(date -u '+%Y-%m-%d %H:%M UTC'). Ukuran arsip: $SIZE. Lokasi: bucket privat db-backups/$BACKUP_OBJECT_NAME. Enkripsi: OpenSSL AES-256-CBC + PBKDF2 (600000 iterasi). Arsip mencakup roles, schema, dan data; belum mencakup file Storage aplikasi. Belum ada penghapusan data otomatis. Pemulihan harus diuji di proyek terpisah sebelum retensi 90 hari diberlakukan. Simpan BACKUP_ENCRYPTION_PASSPHRASE dengan aman untuk proses restore."
-          export BACKUP_EMAIL_BODY="$BODY"
-          node --input-type=module <<'NODE'
-          const payload = {
-            from: process.env.ARCHIVE_FROM_EMAIL,
-            to: [process.env.ARCHIVE_TO_EMAIL],
-            subject: "Backup mingguan parkir_dev berhasil dibuat",
-            text: process.env.BACKUP_EMAIL_BODY
-          };
-          const response = await fetch("https://api.resend.com/emails", {
-            method: "POST",
-            headers: {
-              "Authorization": `Bearer ${process.env.RESEND_API_KEY}`,
-              "Content-Type": "application/json"
-            },
-            body: JSON.stringify(payload)
-          });
-          if (!response.ok) {
-            throw new Error(`Resend API error ${response.status}: ${await response.text()}`);
-          }
-          console.log("Backup notification email sent.");
-          NODE
+          echo "Backup archive was delivered and delivery confirmed."
+          echo "No database rows or Storage objects have been deleted in this initial rollout."
+          echo "Retention cleanup will be enabled only after the first delivered archive has been checked."
