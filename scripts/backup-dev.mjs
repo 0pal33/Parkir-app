@@ -195,28 +195,10 @@ async function sendArchive(archivePath) {
     if (!sent.id) throw new Error("Resend did not return an email ID for part " + (index + 1));
     console.log("Email submitted: part " + (index + 1) + "/" + partCount + " (ID " + sent.id + ")");
 
-    let delivered = false;
-    for (let attempt = 0; attempt < 90; attempt++) {
-      await sleep(5000);
-      const statusResponse = await fetchRetry(
-        "https://api.resend.com/emails/" + encodeURIComponent(sent.id),
-        { headers: { Authorization: "Bearer " + resendKey } },
-        "Resend delivery status"
-      );
-      const status = await statusResponse.json();
-      if (status.last_event === "delivered") {
-        delivered = true;
-        results.push({ id: sent.id, filename, size_bytes: part.length, sha256: partHash, status: "delivered" });
-        console.log("Email delivered: part " + (index + 1) + "/" + partCount);
-        break;
-      }
-      if (["bounced", "complained", "failed"].includes(status.last_event)) {
-        throw new Error("Email part " + (index + 1) + " was not delivered (status: " + status.last_event + ").");
-      }
-    }
-    if (!delivered) {
-      throw new Error("Delivery of email part " + (index + 1) + " was not confirmed within the allowed time. Retention cleanup must not run.");
-    }
+    // A send-only Resend API key cannot read email status. A successful
+    // POST confirms submission to Resend, not final inbox delivery.
+    results.push({ id: sent.id, filename, size_bytes: part.length, sha256: partHash, status: "submitted" });
+    console.log("Email accepted by Resend: part " + (index + 1) + "/" + partCount);
   }
 
   const summary = {
@@ -226,21 +208,21 @@ async function sendArchive(archivePath) {
     archive_bytes: archive.length,
     archive_sha256: overallHash,
     parts: results,
-    all_delivered: results.length === partCount
+    all_submitted: results.length === partCount
   };
   await writeFile("backup/email-delivery-receipt.json", JSON.stringify(summary, null, 2) + "\n");
   if (process.env.GITHUB_STEP_SUMMARY) {
     const { appendFile } = await import("node:fs/promises");
     await appendFile(process.env.GITHUB_STEP_SUMMARY,
-      "### Backup email delivered\n\n" +
+      "### Backup email submitted\n\n" +
       "- Project: parkir_dev (DEV only)\n" +
       "- Recipient: " + RECIPIENT + "\n" +
       "- Archive: " + archiveName + "\n" +
       "- Size: " + archive.length + " bytes\n" +
       "- SHA-256: " + overallHash + "\n" +
-      "- Email parts delivered: " + results.length + "/" + partCount + "\n\n");
+      "- Email parts accepted by Resend: " + results.length + "/" + partCount + "\n\n");
   }
-  console.log("All backup email parts were confirmed delivered.");
+  console.log("All backup email parts were accepted by Resend; final delivery must be checked separately.");
 }
 
 const mode = process.argv[2];
