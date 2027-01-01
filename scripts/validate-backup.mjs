@@ -12,19 +12,24 @@ const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 async function readJson(file) {
   return JSON.parse(await readFile(path.join(root, file), "utf8"));
 }
+
 function copyBlocks(sql) {
   const lines = sql.split(/\r?\n/);
   const blocks = [];
   let current = null;
+  // pg_dump may quote identifiers or leave ordinary lowercase identifiers unquoted.
+  const identifier = '("[^"]+"|[a-z_][a-z0-9_$]*)';
+  const copyPattern = new RegExp("^COPY\\s+" + identifier + "\\." + identifier + "\\s+\\(.*\\)\\s+FROM stdin;$");
+  const unquote = (value) => value.startsWith('"') ? value.slice(1, -1).replace(/""/g, '"') : value;
+
   for (const line of lines) {
-    const match = line.match(/^COPY\s+"([^"]+)"\."([^"]+)"\s+\(.*\)\s+FROM stdin;$/);
+    const match = line.match(copyPattern);
     if (match) {
       if (current) throw new Error("Nested COPY block detected.");
-      current = { schema: match[1], table: match[2], rows: 0, terminated: false };
+      current = { schema: unquote(match[1]), table: unquote(match[2]), rows: 0 };
       continue;
     }
     if (current && line === "\\.") {
-      current.terminated = true;
       blocks.push(current);
       current = null;
       continue;
@@ -53,11 +58,13 @@ const schemaSql = await readFile(path.join(root, "schema.sql"), "utf8");
 const dataSql = await readFile(path.join(root, "data.sql"), "utf8");
 const managedSql = await readFile(path.join(root, "auth-storage-schema.sql"), "utf8");
 const dataBlocks = copyBlocks(dataSql);
-const schemaBlocks = copyBlocks(schemaSql);
-if (!schemaSql.includes('"public"."')) fail("schema.sql contains no public schema definitions.");
-if (!managedSql.includes('"auth"') || !managedSql.includes('"storage"')) {
-  fail("auth-storage-schema.sql does not appear to contain both managed schemas.");
+const schemaHasPublicTables = /CREATE TABLE\s+(?:"public"|public)\.(?:"[^"]+"|[a-z_][a-z0-9_$]*)/i.test(schemaSql);
+if (!schemaHasPublicTables) fail("schema.sql contains no public table definitions.");
+if (!/CREATE SCHEMA\s+(?:"auth"|auth)\b/i.test(managedSql) ||
+    !/CREATE SCHEMA\s+(?:"storage"|storage)\b/i.test(managedSql)) {
+  fail("auth-storage-schema.sql does not appear to define both managed schemas.");
 }
+
 const dataKeys = new Set(dataBlocks.map((b) => b.schema + "." + b.table));
 for (const key of [
   "auth.users", "auth.identities",
@@ -66,9 +73,6 @@ for (const key of [
   "storage.buckets", "storage.objects"
 ]) {
   if (!dataKeys.has(key)) fail("data.sql is missing expected COPY block " + key);
-}
-if (schemaBlocks.some((b) => b.schema === "auth" || b.schema === "storage")) {
-  console.log("Note: default schema dump contains managed schema blocks; verify CLI behavior.");
 }
 
 const bucketsDoc = await readJson("storage-buckets.json");
