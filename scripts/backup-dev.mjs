@@ -56,6 +56,17 @@ async function downloadStorage() {
     Authorization: "Bearer " + serviceKey,
     "Content-Type": "application/json"
   };
+  const bucketUrl = new URL("/storage/v1/bucket", base.origin);
+  const bucketResponse = await fetchRetry(bucketUrl, { headers }, "Storage bucket listing");
+  const bucketList = await bucketResponse.json();
+  if (!Array.isArray(bucketList)) throw new Error("Unexpected Storage bucket list response.");
+  const bucket = bucketList.find(item => item && item.id === BUCKET);
+  if (!bucket) throw new Error("Required Storage bucket is missing: " + BUCKET);
+  await writeFile("backup/storage-buckets.json", JSON.stringify({
+    project: "parkir_dev",
+    buckets: [bucket]
+  }, null, 2) + "\n");
+
   const root = path.resolve("backup/storage", BUCKET);
   await mkdir(root, { recursive: true });
   const queue = [""];
@@ -120,6 +131,11 @@ async function downloadStorage() {
     await writeFile(target, bytes);
     manifest.push({
       path: objectName,
+      id: metadata.id || null,
+      owner: metadata.owner || null,
+      owner_id: metadata.owner_id || null,
+      user_metadata: metadata.user_metadata || null,
+      metadata: metadata.metadata || null,
       size_bytes: bytes.length,
       content_type: response.headers.get("content-type") || metadata.metadata?.mimetype || null,
       created_at: metadata.created_at || null,
