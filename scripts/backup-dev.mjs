@@ -4,7 +4,6 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const PROJECT_HOST = "vvfaeybdbgsvhifxfzsg.supabase.co";
-const BUCKET = "titipan-images";
 const RECIPIENT = "afrupradana2@gmail.com";
 const MAX_PART_BYTES = 10 * 1024 * 1024;
 
@@ -58,105 +57,111 @@ async function downloadStorage() {
   };
   const bucketUrl = new URL("/storage/v1/bucket", base.origin);
   const bucketResponse = await fetchRetry(bucketUrl, { headers }, "Storage bucket listing");
-  const bucketList = await bucketResponse.json();
-  if (!Array.isArray(bucketList)) throw new Error("Unexpected Storage bucket list response.");
-  const bucket = bucketList.find(item => item && item.id === BUCKET);
-  if (!bucket) throw new Error("Required Storage bucket is missing: " + BUCKET);
+  const buckets = await bucketResponse.json();
+  if (!Array.isArray(buckets) || buckets.length === 0) {
+    throw new Error("No Storage buckets found; refusing to create an incomplete backup.");
+  }
+  for (const bucket of buckets) {
+    if (!bucket || typeof bucket.id !== "string" || !bucket.id ||
+        bucket.id.includes("/") || bucket.id.includes("\\") || bucket.id === "." || bucket.id === "..") {
+      throw new Error("Unsafe or invalid Storage bucket ID detected.");
+    }
+  }
   await writeFile("backup/storage-buckets.json", JSON.stringify({
     project: "parkir_dev",
-    buckets: [bucket]
+    bucket_count: buckets.length,
+    buckets
   }, null, 2) + "\n");
 
-  const root = path.resolve("backup/storage", BUCKET);
-  await mkdir(root, { recursive: true });
-  const queue = [""];
-  const visitedFolders = new Set([""]);
-  const files = new Map();
+  const allFiles = [];
+  for (const bucket of buckets) {
+    const bucketId = bucket.id;
+    const root = path.resolve("backup/storage", bucketId);
+    await mkdir(root, { recursive: true });
+    const queue = [""];
+    const visitedFolders = new Set([""]);
+    const files = new Map();
 
-  while (queue.length) {
-    const prefix = queue.shift();
-    let offset = 0;
-    while (true) {
-      const listUrl = new URL("/storage/v1/object/list/" + BUCKET, base.origin);
-      const response = await fetchRetry(listUrl, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          prefix,
-          limit: 1000,
-          offset,
-          sortBy: { column: "name", order: "asc" }
-        })
-      }, "Storage listing");
-      const entries = await response.json();
-      if (!Array.isArray(entries)) {
-        throw new Error("Unexpected Storage list response for prefix " + prefix);
-      }
-      for (const entry of entries) {
-        if (!entry || typeof entry.name !== "string" || !entry.name) continue;
-        if (entry.id == null) {
-          const folder = prefix + entry.name + "/";
-          if (!visitedFolders.has(folder)) {
-            visitedFolders.add(folder);
-            queue.push(folder);
-          }
-        } else {
-          files.set(prefix + entry.name, entry);
+    while (queue.length) {
+      const prefix = queue.shift();
+      let offset = 0;
+      while (true) {
+        const listUrl = new URL("/storage/v1/object/list/" + encodeURIComponent(bucketId), base.origin);
+        const response = await fetchRetry(listUrl, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            prefix,
+            limit: 1000,
+            offset,
+            sortBy: { column: "name", order: "asc" }
+          })
+        }, "Storage listing for bucket " + bucketId);
+        const entries = await response.json();
+        if (!Array.isArray(entries)) {
+          throw new Error("Unexpected Storage list response for bucket " + bucketId + ", prefix " + prefix);
         }
+        for (const entry of entries) {
+          if (!entry || typeof entry.name !== "string" || !entry.name) continue;
+          if (entry.id == null) {
+            const folder = prefix + entry.name + "/";
+            if (!visitedFolders.has(folder)) {
+              visitedFolders.add(folder);
+              queue.push(folder);
+            }
+          } else {
+            files.set(prefix + entry.name, entry);
+          }
+        }
+        if (entries.length < 1000) break;
+        offset += entries.length;
       }
-      if (entries.length < 1000) break;
-      offset += entries.length;
     }
+
+    for (const [objectName, metadata] of files) {
+      const objectUrl = new URL(
+        "/storage/v1/object/authenticated/" + encodeURIComponent(bucketId) + "/" + encodePath(objectName),
+        base.origin
+      );
+      const response = await fetchRetry(objectUrl, { headers }, "Storage object download from " + bucketId);
+      const bytes = Buffer.from(await response.arrayBuffer());
+      if (!bytes.length) throw new Error("Empty Storage object: " + bucketId + "/" + objectName);
+      const target = path.resolve(root, objectName);
+      if (!target.startsWith(root + path.sep)) {
+        throw new Error("Unsafe Storage object path detected in bucket " + bucketId);
+      }
+      await mkdir(path.dirname(target), { recursive: true });
+      await writeFile(target, bytes);
+      allFiles.push({
+        bucket: bucketId,
+        path: objectName,
+        id: metadata.id || null,
+        owner: metadata.owner || null,
+        owner_id: metadata.owner_id || null,
+        user_metadata: metadata.user_metadata || null,
+        metadata: metadata.metadata || null,
+        size_bytes: bytes.length,
+        content_type: response.headers.get("content-type") || metadata.metadata?.mimetype || null,
+        created_at: metadata.created_at || null,
+        updated_at: metadata.updated_at || null,
+        sha256: sha256(bytes)
+      });
+    }
+    console.log("Storage bucket " + bucketId + ": " + files.size + " files downloaded.");
   }
 
-  if (files.size === 0) {
-    throw new Error("No Storage files found; refusing to create an archive that may omit photos.");
+  if (allFiles.length === 0 && buckets.some(bucket => bucket.id !== "db-backups")) {
+    console.log("Warning: Storage buckets exist but no objects were found.");
   }
-
-  const manifest = [];
-  let completed = 0;
-  for (const [objectName, metadata] of files) {
-    const objectUrl = new URL(
-      "/storage/v1/object/authenticated/" + BUCKET + "/" + encodePath(objectName),
-      base.origin
-    );
-    const response = await fetchRetry(objectUrl, { headers }, "Storage object download");
-    const bytes = Buffer.from(await response.arrayBuffer());
-    if (!bytes.length) throw new Error("Empty Storage object: " + objectName);
-    const target = path.resolve(root, objectName);
-    if (!target.startsWith(root + path.sep)) {
-      throw new Error("Unsafe Storage object path detected.");
-    }
-    await mkdir(path.dirname(target), { recursive: true });
-    await writeFile(target, bytes);
-    manifest.push({
-      path: objectName,
-      id: metadata.id || null,
-      owner: metadata.owner || null,
-      owner_id: metadata.owner_id || null,
-      user_metadata: metadata.user_metadata || null,
-      metadata: metadata.metadata || null,
-      size_bytes: bytes.length,
-      content_type: response.headers.get("content-type") || metadata.metadata?.mimetype || null,
-      created_at: metadata.created_at || null,
-      updated_at: metadata.updated_at || null,
-      sha256: sha256(bytes)
-    });
-    completed++;
-    if (completed % 25 === 0 || completed === files.size) {
-      console.log("Downloaded Storage files: " + completed + "/" + files.size);
-    }
-  }
-
-  manifest.sort((a, b) => a.path.localeCompare(b.path));
+  allFiles.sort((a, b) => (a.bucket + "/" + a.path).localeCompare(b.bucket + "/" + b.path));
   await writeFile("backup/storage-manifest.json", JSON.stringify({
     project: "parkir_dev",
-    bucket: BUCKET,
-    object_count: manifest.length,
-    total_bytes: manifest.reduce((sum, item) => sum + item.size_bytes, 0),
-    files: manifest
+    bucket_count: buckets.length,
+    object_count: allFiles.length,
+    total_bytes: allFiles.reduce((sum, item) => sum + item.size_bytes, 0),
+    files: allFiles
   }, null, 2) + "\n");
-  console.log("Storage backup complete: " + manifest.length + " files.");
+  console.log("Storage backup complete: " + buckets.length + " buckets, " + allFiles.length + " files.");
 }
 
 async function sendArchive(archivePath) {
