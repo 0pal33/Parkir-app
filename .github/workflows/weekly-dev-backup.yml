@@ -73,6 +73,7 @@ jobs:
           set -euo pipefail
           node scripts/backup-dev.mjs download-storage
           test -s backup/storage-manifest.json
+          test -s backup/storage-buckets.json
           test -d backup/storage/titipan-images
 
       - name: Package and encrypt complete backup
@@ -84,8 +85,9 @@ jobs:
           This archive contains:
           - Supabase CLI logical dump: database roles, schema, and database data.
           - All files downloaded from the DEV Storage bucket titipan-images.
-          - storage-manifest.json with object paths, byte sizes, content types, and SHA-256 hashes.
-          - SHA256SUMS for the dump files and storage manifest.
+          - storage-buckets.json with the DEV titipan-images bucket configuration.
+          - storage-manifest.json with object paths, metadata, byte sizes, content types, and SHA-256 hashes.
+          - SHA256SUMS for the dump files and Storage manifests.
           This archive is encrypted before email delivery.
           Restore only to a separate recovery/test project after checking the target.
           It is NOT a complete clone of Supabase project settings: it does not include
@@ -93,7 +95,7 @@ jobs:
           custom domains, or platform-level settings.
           Keep the archive and BACKUP_ENCRYPTION_PASSPHRASE private and stored separately.
           EOF
-          sha256sum backup/roles.sql backup/schema.sql backup/data.sql backup/storage-manifest.json > backup/SHA256SUMS
+          sha256sum backup/roles.sql backup/schema.sql backup/data.sql backup/storage-buckets.json backup/storage-manifest.json > backup/SHA256SUMS
           ARCHIVE="parkir-dev-backup-$(date -u +%Y%m%dT%H%M%SZ).tar.gz"
           ENCRYPTED="$ARCHIVE.enc"
           tar -czf "$ARCHIVE" backup
