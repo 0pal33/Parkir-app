@@ -7,6 +7,8 @@ on:
     paths:
       - ".github/workflows/weekly-dev-backup.yml"
       - "scripts/backup-dev.mjs"
+      - "scripts/validate-backup.mjs"
+      - "RESTORE-GUIDE.md"
   workflow_dispatch:
   schedule:
     - cron: "0 2 * * 1"
@@ -63,9 +65,14 @@ jobs:
           supabase db dump --db-url="$SUPABASE_DB_URL" -f backup/roles.sql --role-only
           supabase db dump --db-url="$SUPABASE_DB_URL" -f backup/schema.sql
           supabase db dump --db-url="$SUPABASE_DB_URL" -f backup/data.sql --use-copy --data-only -x storage.buckets_vectors -x storage.vector_indexes -x storage.buckets_analytics
+          # Supabase CLI intentionally excludes managed schemas from the default schema dump.
+          # Keep this additional snapshot for auditing custom Auth/Storage policies and triggers.
+          # Do not restore this whole file over a target Supabase-managed Auth/Storage installation.
+          supabase db dump --db-url="$SUPABASE_DB_URL" --schema auth,storage -f backup/auth-storage-schema.sql
           test -s backup/roles.sql
           test -s backup/schema.sql
           test -s backup/data.sql
+          test -s backup/auth-storage-schema.sql
 
       - name: Download every file from all DEV Storage buckets
         shell: bash
@@ -74,7 +81,12 @@ jobs:
           node scripts/backup-dev.mjs download-storage
           test -s backup/storage-manifest.json
           test -s backup/storage-buckets.json
-          test -d backup/storage/titipan-images
+
+      - name: Validate backup completeness before packaging
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/validate-backup.mjs
 
       - name: Package and encrypt complete backup
         shell: bash
@@ -83,19 +95,23 @@ jobs:
           cat > backup/README.txt <<'EOF'
           WAYAHE DEV BACKUP - parkir_dev
           This archive contains:
-          - Supabase CLI logical dump: database roles, schema, and database data.
+          - Supabase CLI logical dump: database roles, public/custom schema, and database data.
+          - auth-storage-schema.sql: diagnostic snapshot of managed Auth/Storage schema definitions.
+            It is NOT a restore script. Do not apply it wholesale over a target Supabase installation.
+            Review and selectively migrate only required custom policies/triggers/functions.
           - All files downloaded from every DEV Storage bucket, stored under backup/storage/<bucket-id>/.
           - storage-buckets.json with the configuration of every DEV Storage bucket.
           - storage-manifest.json with each object bucket ID, path, metadata, byte size, content type, and SHA-256 hash.
           - SHA256SUMS for the dump files and Storage manifests.
           This archive is encrypted before email delivery.
-          Restore only to a separate recovery/test project after checking the target.
-          It is NOT a complete clone of Supabase project settings: it does not include
+          Restore only to a separate recovery/test project after checking the target and matching Supabase service versions.
+          Auth and Storage data rows depend on the target platform's managed schema being compatible.
+          This is NOT a complete clone of Supabase project settings: it does not include
           Auth provider settings, project secrets/API keys, Edge Function source/configuration,
           custom domains, or platform-level settings.
           Keep the archive and BACKUP_ENCRYPTION_PASSPHRASE private and stored separately.
           EOF
-          sha256sum backup/roles.sql backup/schema.sql backup/data.sql backup/storage-buckets.json backup/storage-manifest.json > backup/SHA256SUMS
+          sha256sum backup/roles.sql backup/schema.sql backup/data.sql backup/auth-storage-schema.sql backup/storage-buckets.json backup/storage-manifest.json > backup/SHA256SUMS
           ARCHIVE="parkir-dev-backup-$(date -u +%Y%m%dT%H%M%SZ).tar.gz"
           ENCRYPTED="$ARCHIVE.enc"
           tar -czf "$ARCHIVE" backup
@@ -117,5 +133,5 @@ jobs:
         shell: bash
         run: |
           echo "Backup archive was accepted by Resend; final recipient delivery must be checked separately."
-          echo "No database rows or Storage objects have been deleted in this initial rollout."
-          echo "No retention cleanup is enabled. Restore validation is still required before any deletion."
+          echo "No database rows or Storage objects have been deleted."
+          echo "No retention cleanup is enabled. A real isolated restore test is still required before any deletion."
