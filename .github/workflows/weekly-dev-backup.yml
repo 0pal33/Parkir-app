@@ -67,7 +67,7 @@ jobs:
           test -s backup/schema.sql
           test -s backup/data.sql
 
-      - name: Download every file from DEV titipan-images Storage
+      - name: Download every file from all DEV Storage buckets
         shell: bash
         run: |
           set -euo pipefail
@@ -84,9 +84,9 @@ jobs:
           WAYAHE DEV BACKUP - parkir_dev
           This archive contains:
           - Supabase CLI logical dump: database roles, schema, and database data.
-          - All files downloaded from the DEV Storage bucket titipan-images.
-          - storage-buckets.json with the DEV titipan-images bucket configuration.
-          - storage-manifest.json with object paths, metadata, byte sizes, content types, and SHA-256 hashes.
+          - All files downloaded from every DEV Storage bucket, stored under backup/storage/<bucket-id>/.
+          - storage-buckets.json with the configuration of every DEV Storage bucket.
+          - storage-manifest.json with each object bucket ID, path, metadata, byte size, content type, and SHA-256 hash.
           - SHA256SUMS for the dump files and Storage manifests.
           This archive is encrypted before email delivery.
           Restore only to a separate recovery/test project after checking the target.
