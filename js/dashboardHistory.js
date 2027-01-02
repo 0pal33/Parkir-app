@@ -115,22 +115,13 @@ async function showDashboardHistory(type){
 
     titleEl.innerText = "Riwayat Bulanan"
 
-    const { data: bulanan, error: bulananError } =
-    await window.supabaseClient
-    .from("bulanan_log")
-    .select(`
-      nama,
-      motor,
-      nominal,
-      paid_at,
-      paid_until,
-      source
-    `)
-    .gte("paid_at",startISO)
-    .lte("paid_at",endISO)
-    .order("paid_at",{
-      ascending:false
-    })
+    const {data:bulanan,error:bulananError}=await fetchHistoryPages(() =>
+      window.supabaseClient.from("bulanan_log")
+        .select("nama,motor,nominal,paid_at,paid_until,source")
+        .gte("paid_at",startISO)
+        .lte("paid_at",endISO)
+        .order("paid_at",{ascending:false})
+    )
 
     if(bulananError){
       console.error("Gagal memuat riwayat pembayaran bulanan:",bulananError)
@@ -184,26 +175,15 @@ async function showDashboardHistory(type){
       ? "Riwayat Penjualan Stok"
       : "Riwayat Pembelian Stok"
 
-    const {
-      data: stokLog,
-      error: logError
-    } = await window.supabaseClient
-    .from("stok_log")
-    .select(`
-      item_id,
-      qty,
-      total,
-      created_at,
-      jenis,
-      nama_item_snapshot
-    `)
-    .eq("jenis", mode)
-    .or("undone.is.null,undone.eq.false")
-    .gte("created_at",startISO)
-    .lte("created_at",endISO)
-    .order("created_at",{
-      ascending:false
-    })
+    const {data:stokLog,error:logError}=await fetchHistoryPages(() =>
+      window.supabaseClient.from("stok_log")
+        .select("item_id,qty,total,created_at,jenis,nama_item_snapshot")
+        .eq("jenis",mode)
+        .or("undone.is.null,undone.eq.false")
+        .gte("created_at",startISO)
+        .lte("created_at",endISO)
+        .order("created_at",{ascending:false})
+    )
 
     if(logError){
       console.log(logError)
@@ -290,28 +270,14 @@ async function showDashboardHistory(type){
       ? "Riwayat Titipan Masuk"
       : "Riwayat Titipan Keluar"
 
-    const {
-      data: titipanLog,
-      error: logError
-    } = await window.supabaseClient
-    .from("titipan_log")
-    .select(`
-      item_id,
-      qty,
-      total,
-      created_at,
-      jenis,
-      harga_jual_snapshot,
-      harga_penitip_snapshot,
-      nama_item_snapshot,
-      nama_penitip_snapshot
-    `)
-    .eq("jenis", type==="titipan-income" ? "masuk" : "ambil")
-    .gte("created_at", startISO)
-    .lte("created_at", endISO)
-    .order("created_at",{
-      ascending:false
-    })
+    const {data:titipanLog,error:logError}=await fetchHistoryPages(() =>
+      window.supabaseClient.from("titipan_log")
+        .select("item_id,qty,total,created_at,jenis,harga_jual_snapshot,harga_penitip_snapshot,nama_item_snapshot,nama_penitip_snapshot")
+        .eq("jenis",type==="titipan-income"?"masuk":"ambil")
+        .gte("created_at",startISO)
+        .lte("created_at",endISO)
+        .order("created_at",{ascending:false})
+    )
 
     if(logError){
       console.log(logError)
