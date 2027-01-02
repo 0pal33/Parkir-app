@@ -47,33 +47,21 @@ async function showDashboardHistory(type){
 
   content.innerHTML = "Loading..."
 
-  let today = nowWIB()
+  const selected=window.isCustom&&window.selectedDates.length>0
+  const startISO=window.dashboardShared.wibDateBoundary(selected?window.selectedDates[0]:new Date(),false,selected)
+  const endISO=window.dashboardShared.wibDateBoundary(selected?(window.selectedDates[1]||window.selectedDates[0]):new Date(),true,selected)
 
-  let start,end
-
-  if(!window.isCustom || window.selectedDates.length===0){
-
-    start = new Date(today)
-    start.setHours(0,0,0,0)
-
-    end = new Date(today)
-    end.setHours(23,59,59,999)
-
-  }else{
-
-    start = new Date(window.selectedDates[0])
-    start.setHours(0,0,0,0)
-
-    end = new Date(
-      window.selectedDates[1] ||
-      window.selectedDates[0]
-    )
-
-    end.setHours(23,59,59,999)
+  async function fetchHistoryPages(buildQuery){
+    const rows=[]
+    const pageSize=1000
+    for(let offset=0;;offset+=pageSize){
+      const {data,error}=await buildQuery().range(offset,offset+pageSize-1)
+      if(error)return {data:null,error}
+      rows.push(...(data||[]))
+      if(!data||data.length<pageSize)break
+    }
+    return {data:rows,error:null}
   }
-
-  const startISO = start.toISOString()
-  const endISO = end.toISOString()
 
   let data = []
 
@@ -83,21 +71,19 @@ async function showDashboardHistory(type){
 
     titleEl.innerText = "Riwayat Parkir"
 
-    const { data: parkir } =
-    await window.supabaseClient
-    .from("parkir_history")
-    .select(`
-      kode,
-      total_bayar,
-      checkin_at,
-      checkout_at
-    `)
-    .gte("checkout_at",startISO)
-    .lte("checkout_at",endISO)
-    .order("checkout_at",{
-      ascending:false
-    })
+    const { data: parkir, error: parkirError } = await fetchHistoryPages(() =>
+      window.supabaseClient.from("parkir_history")
+        .select("kode,total_bayar,checkin_at,checkout_at")
+        .gte("checkout_at",startISO)
+        .lte("checkout_at",endISO)
+        .order("checkout_at",{ascending:false})
+    )
 
+    if(parkirError){
+      console.error("Gagal memuat riwayat parkir:",parkirError)
+      content.innerHTML = "Gagal mengambil riwayat parkir"
+      return
+    }
     data = parkir || []
 
     renderHistoryTable({
@@ -129,22 +115,13 @@ async function showDashboardHistory(type){
 
     titleEl.innerText = "Riwayat Bulanan"
 
-    const { data: bulanan, error: bulananError } =
-    await window.supabaseClient
-    .from("bulanan_log")
-    .select(`
-      nama,
-      motor,
-      nominal,
-      paid_at,
-      paid_until,
-      source
-    `)
-    .gte("paid_at",startISO)
-    .lte("paid_at",endISO)
-    .order("paid_at",{
-      ascending:false
-    })
+    const {data:bulanan,error:bulananError}=await fetchHistoryPages(() =>
+      window.supabaseClient.from("bulanan_log")
+        .select("nama,motor,nominal,paid_at,paid_until,source")
+        .gte("paid_at",startISO)
+        .lte("paid_at",endISO)
+        .order("paid_at",{ascending:false})
+    )
 
     if(bulananError){
       console.error("Gagal memuat riwayat pembayaran bulanan:",bulananError)
@@ -198,26 +175,15 @@ async function showDashboardHistory(type){
       ? "Riwayat Penjualan Stok"
       : "Riwayat Pembelian Stok"
 
-    const {
-      data: stokLog,
-      error: logError
-    } = await window.supabaseClient
-    .from("stok_log")
-    .select(`
-      item_id,
-      qty,
-      total,
-      created_at,
-      jenis,
-      nama_item_snapshot
-    `)
-    .eq("jenis", mode)
-    .or("undone.is.null,undone.eq.false")
-    .gte("created_at",startISO)
-    .lte("created_at",endISO)
-    .order("created_at",{
-      ascending:false
-    })
+    const {data:stokLog,error:logError}=await fetchHistoryPages(() =>
+      window.supabaseClient.from("stok_log")
+        .select("item_id,qty,total,created_at,jenis,nama_item_snapshot")
+        .eq("jenis",mode)
+        .or("undone.is.null,undone.eq.false")
+        .gte("created_at",startISO)
+        .lte("created_at",endISO)
+        .order("created_at",{ascending:false})
+    )
 
     if(logError){
       console.log(logError)
@@ -261,8 +227,8 @@ async function showDashboardHistory(type){
       dateKey:"created_at",
       columns:[
         "Nama",
-        "Total",
         type==="stok-income" ? "Terjual" : "Direstok",
+        "Total",
         "Waktu"
       ],
 
@@ -304,28 +270,14 @@ async function showDashboardHistory(type){
       ? "Riwayat Titipan Masuk"
       : "Riwayat Titipan Keluar"
 
-    const {
-      data: titipanLog,
-      error: logError
-    } = await window.supabaseClient
-    .from("titipan_log")
-    .select(`
-      item_id,
-      qty,
-      total,
-      created_at,
-      jenis,
-      harga_jual_snapshot,
-      harga_penitip_snapshot,
-      nama_item_snapshot,
-      nama_penitip_snapshot
-    `)
-    .eq("jenis", type==="titipan-income" ? "masuk" : "ambil")
-    .gte("created_at", startISO)
-    .lte("created_at", endISO)
-    .order("created_at",{
-      ascending:false
-    })
+    const {data:titipanLog,error:logError}=await fetchHistoryPages(() =>
+      window.supabaseClient.from("titipan_log")
+        .select("item_id,qty,total,created_at,jenis,harga_jual_snapshot,harga_penitip_snapshot,nama_item_snapshot,nama_penitip_snapshot")
+        .eq("jenis",type==="titipan-income"?"masuk":"ambil")
+        .gte("created_at",startISO)
+        .lte("created_at",endISO)
+        .order("created_at",{ascending:false})
+    )
 
     if(logError){
       console.log(logError)

@@ -93,12 +93,24 @@ window.TitipanCore = {
 
     const { startDB, endDB } = TitipanShared.getWibDayRange(new Date())
 
-    const { data, error } = await window.supabaseClient
-      .from("titipan_log")
-      .select("qty,total,created_at,jenis")
-      .eq("jenis", "ambil")
-      .gte("created_at", startDB)
-      .lte("created_at", endDB)
+    const data = []
+    let offset = 0
+    const pageSize = 1000
+    let error = null
+    while (true) {
+      const result = await window.supabaseClient
+        .from("titipan_log")
+        .select("qty,total,created_at,jenis")
+        .eq("jenis", "ambil")
+        .gte("created_at", startDB)
+        .lte("created_at", endDB)
+        .order("created_at", { ascending: true })
+        .range(offset, offset + pageSize - 1)
+      if (result.error) { error = result.error; break }
+      data.push(...(result.data || []))
+      if (!result.data || result.data.length < pageSize) break
+      offset += pageSize
+    }
 
     if (error) {
       dash.innerHTML = `
@@ -1235,7 +1247,7 @@ window.TitipanCore = {
         "Hapus barang titipan ini?\n\n" +
         `${item.nama_item}\n` +
         `${item.nama_penitip}\n\n` +
-        "Semua log item ini juga akan ikut dihapus."
+        "Perhatian: riwayat transaksi terkait juga akan terhapus."
       )
 
     if (!ok) return
@@ -1295,7 +1307,6 @@ window.TitipanCore = {
         .order("created_at", {
           ascending: false
         })
-        .limit(500)
 
     if (mode === "today") {
 
@@ -1352,9 +1363,17 @@ window.TitipanCore = {
           )
     }
 
-    const { data, error } =
-      await query
-
+    const data=[]
+    let offset=0
+    const pageSize=1000
+    let error=null
+    while(true){
+      const result=await query.range(offset,offset+pageSize-1)
+      if(result.error){error=result.error;break}
+      data.push(...(result.data||[]))
+      if(!result.data||result.data.length<pageSize)break
+      offset+=pageSize
+    }
     if (error) {
       TitipanUI.renderLoading(
         "Gagal load log"

@@ -1,9 +1,10 @@
 window.StokShared = {
 
-  nowWIB(){
-    return new Date(
-      new Date().toLocaleString("en-US", { timeZone: "Asia/Jakarta" })
-    )
+  nowWIB(){return new Date()},
+  formatDbTimestampWIB(date=new Date()){
+    const p=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Jakarta",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(date)
+    const part=t=>p.find(x=>x.type===t)?.value||""
+    return `${part("year")}-${part("month")}-${part("day")} ${part("hour")}:${part("minute")}:${part("second")}`
   },
 
   wibDateKey(date = null){
@@ -21,10 +22,14 @@ window.StokShared = {
     return "Rp " + Number(n || 0).toLocaleString("id-ID")
   },
 
-  sameDay(a, b){
-    return a.getFullYear() === b.getFullYear() &&
-           a.getMonth() === b.getMonth() &&
-           a.getDate() === b.getDate()
+  sameDay(a,b){
+    const key=v=>{
+      const d=v instanceof Date?v:new Date(v)
+      const p=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Jakarta",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(d)
+      const part=t=>p.find(x=>x.type===t)?.value||""
+      return `${part("year")}-${part("month")}-${part("day")}`
+    }
+    return key(a)===key(b)
   },
 
   normalizeText(str){

@@ -284,9 +284,13 @@ async uploadDataUrlToStorage(dataUrl, folder){
     return "Rekomendasi: Rp " + TitipanShared.rekomendasiHargaJual(h).toLocaleString("id-ID")
   },
 
-  bindAutoHarga(penitipInput, jualInput, labelEl){
+  bindAutoHarga(penitipInput, jualInput, labelEl, options = {}){
     if (!penitipInput || !jualInput) return
 
+    const initialPenitip=TitipanShared.clampQty(penitipInput.value)
+    const initialRekom=initialPenitip>0?TitipanShared.rekomendasiHargaJual(initialPenitip):0
+    const currentPrice=Number(options.currentPrice??jualInput.value??0)
+    if(options.preserveCustom===true&&currentPrice>0&&currentPrice!==initialRekom) jualInput.dataset.manual="1"
     const applyAuto = () => {
       const p = TitipanShared.clampQty(penitipInput.value)
       const rekom = p > 0 ? TitipanShared.rekomendasiHargaJual(p) : 0

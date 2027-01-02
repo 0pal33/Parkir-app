@@ -34,58 +34,26 @@ function nowWIB(){
 
 async function loadDashboard(){
 
-  let today = nowWIB()
+  const selected=window.isCustom&&window.selectedDates.length>0
+  const startISO=window.dashboardShared.wibDateBoundary(selected?window.selectedDates[0]:new Date(),false,selected)
+  const endISO=window.dashboardShared.wibDateBoundary(selected?(window.selectedDates[1]||window.selectedDates[0]):new Date(),true,selected)
 
-  let start, end
-
-  if(!window.isCustom || window.selectedDates.length === 0){
-    start = new Date(today)
-    start.setHours(0,0,0,0)
-
-    end = new Date(today)
-    end.setHours(23,59,59,999)
-  }else{
-    start = new Date(window.selectedDates[0])
-    start.setHours(0,0,0,0)
-
-    end = new Date(window.selectedDates[1] || window.selectedDates[0])
-    end.setHours(23,59,59,999)
+  async function fetchAllPages(buildQuery){
+    const rows=[];const pageSize=1000
+    for(let offset=0;;offset+=pageSize){
+      const {data,error}=await buildQuery().range(offset,offset+pageSize-1)
+      if(error)return {data:null,error}
+      rows.push(...(data||[]));if(!data||data.length<pageSize)break
+    }
+    return {data:rows,error:null}
   }
-
-  let startISO = start.toISOString()
-  let endISO = end.toISOString()
-
-  let {data:parkirHistory,error:parkirError} = await window.supabaseClient
-  .from("parkir_history")
-  .select("kode, checkin_at, checkout_at, total_bayar")
-  .gte("checkout_at", startISO)
-  .lte("checkout_at", endISO)
-
+  let {data:parkirHistory,error:parkirError}=await fetchAllPages(()=>window.supabaseClient.from("parkir_history").select("kode, checkin_at, checkout_at, total_bayar").gte("checkout_at",startISO).lte("checkout_at",endISO))
   handleDashboardQueryError("riwayat parkir",parkirError)
-
-  let {data:bulanan, error:bulananError} = await window.supabaseClient
-  .from("bulanan_log")
-  .select("nama, motor, nominal, paid_at, paid_until, source")
-  .gte("paid_at", startISO)
-  .lte("paid_at", endISO)
-
+  let {data:bulanan,error:bulananError}=await fetchAllPages(()=>window.supabaseClient.from("bulanan_log").select("nama, motor, nominal, paid_at, paid_until, source").gte("paid_at",startISO).lte("paid_at",endISO))
   handleDashboardQueryError("riwayat pembayaran bulanan",bulananError)
-
-  let {data:stok,error:stokError} = await window.supabaseClient
-  .from("stok_log")
-  .select("*")
-  .or("undone.is.null,undone.eq.false")
-  .gte("created_at", startISO)
-  .lte("created_at", endISO)
-
+  let {data:stok,error:stokError}=await fetchAllPages(()=>window.supabaseClient.from("stok_log").select("*").or("undone.is.null,undone.eq.false").gte("created_at",startISO).lte("created_at",endISO))
   handleDashboardQueryError("riwayat stok",stokError)
-
-  let {data:titipan,error:titipanError} = await window.supabaseClient
-  .from("titipan_log")
-  .select("*")
-  .gte("created_at", startISO)
-  .lte("created_at", endISO)
-
+  let {data:titipan,error:titipanError}=await fetchAllPages(()=>window.supabaseClient.from("titipan_log").select("*").gte("created_at",startISO).lte("created_at",endISO))
   handleDashboardQueryError("riwayat titipan",titipanError)
 
   /* ===== MASTER STOK ===== */
