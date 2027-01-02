@@ -25,6 +25,18 @@ window.dashboardShared = {
     return Number(n || 0).toLocaleString("id-ID")
   },
 
+  wibDateKey(value = new Date(), selectedDate = false){
+    if(typeof value === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return value
+    const d=value instanceof Date?value:new Date(value)
+    const opts=selectedDate?{year:"numeric",month:"2-digit",day:"2-digit"}:{timeZone:"Asia/Jakarta",year:"numeric",month:"2-digit",day:"2-digit"}
+    const parts=new Intl.DateTimeFormat("en-CA",opts).formatToParts(d)
+    const part=t=>parts.find(p=>p.type===t)?.value||""
+    return `${part("year")}-${part("month")}-${part("day")}`
+  },
+  wibDateBoundary(value,endOfDay=false,selectedDate=false){
+    const key=window.dashboardShared.wibDateKey(value,selectedDate)
+    return new Date(`${key}T${endOfDay?"23:59:59.999":"00:00:00"}+07:00`).toISOString()
+  },
   formatJam(dateString){
 
     const d = new Date(dateString)

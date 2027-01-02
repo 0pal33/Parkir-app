@@ -231,7 +231,7 @@ window.TitipanUI = {
       return `<option value="${TitipanShared.escapeHtml(nama)}"${selected}>${TitipanShared.escapeHtml(nama)}</option>`
     }).join("")
 
-    const selectedIds = new Set((draft?.items || []).map(x => x.item_id))
+    const selectedIds = new Set((draft?.items || []).filter(row => row.tmp_id !== draft?.editingTmpId).map(row => row.item_id))
 
     const filteredItems = (TitipanState.data || []).filter(item =>
       TitipanShared.normalizeText(item.nama_penitip || "") === TitipanShared.normalizeText(penValue) &&
@@ -334,7 +334,7 @@ window.TitipanUI = {
       const pen = TitipanShared.normalizeText(penInput.value)
       const filtered = (TitipanState.data || []).filter(item =>
         TitipanShared.normalizeText(item.nama_penitip) === pen &&
-        !selectedIds.has(item.id)
+        (!selectedIds.has(item.id) || item.id === draft?.preselectItemId)
       )
 
       barangSelect.innerHTML = `<option value="">Pilih barang</option>` + filtered.map(item => {
@@ -545,7 +545,8 @@ window.TitipanUI = {
     TitipanShared.bindAutoHarga(
       document.getElementById("u_penitip"),
       document.getElementById("u_jual"),
-      document.getElementById("u_rekomLabel")
+      document.getElementById("u_rekomLabel"),
+      {preserveCustom:true,currentPrice:Number(item.harga_jual||0)}
     )
   },
 

@@ -29,11 +29,7 @@ rupiah(n){
 return "Rp " + Number(n||0).toLocaleString("id-ID")
 },
 
-nowWIB(){
-return new Date(
-new Date().toLocaleString("en-US",{timeZone:"Asia/Jakarta"})
-)
-},
+nowWIB(){return new Date()},
 
 sameDay(a,b){
 return a.getFullYear()===b.getFullYear() &&
@@ -180,7 +176,7 @@ await window.supabaseClient
 .from("stok_barang")
 .update({
 nama_item:baru,
-updated_at:new Date().toISOString()
+updated_at:StokShared.formatDbTimestampWIB()
 })
 .eq("id",id)
 
@@ -201,7 +197,7 @@ await window.supabaseClient
 .from("stok_barang")
 .update({
 harga_jual:baru,
-updated_at:new Date().toISOString()
+updated_at:StokShared.formatDbTimestampWIB()
 })
 .eq("id",id)
 
@@ -289,28 +285,18 @@ STOK.clickTimeout = setTimeout(()=>{
 },
 
 async hapusItem(id,nama){
-
-if(STOK.isDeleting) return
-STOK.isDeleting = true
-
-let ok=confirm("Hapus item:\n"+nama+" ?")
-if(!ok){
-  STOK.isDeleting = false
-  return
-}
-
-const {data,error}=await window.supabaseClient.rpc(
-  "stok_hapus_barang",
-  {p_item_id:id}
-)
-if(error) {
-  alert("Gagal menghapus barang: "+error.message)
-  return
-}
-if(!data?.success) throw new Error("Penghapusan barang gagal")
-
-STOK.isDeleting = false
-await StokCore.loadData()
+ if(STOK.isDeleting) return
+ STOK.isDeleting=true
+ try{
+   if(!confirm("Hapus item:\\n"+nama+" ?")) return
+   const {data,error}=await window.supabaseClient.rpc("stok_hapus_barang",{p_item_id:id})
+   if(error) throw error
+   if(!data?.success) throw new Error("Penghapusan barang gagal")
+   await StokCore.loadData()
+ }catch(err){
+   console.error("Gagal menghapus barang stok:",err)
+   alert("Gagal menghapus barang: "+(err?.message||"Kesalahan tidak diketahui"))
+ }finally{STOK.isDeleting=false}
 },
 
 formTambah(){
@@ -423,7 +409,7 @@ try{
   harga_jual: jual,
   qty_pesan: dihitung ? qtypesan : null,
   barang_dihitung: dihitung,
-  updated_at: new Date().toISOString()
+  updated_at: StokShared.formatDbTimestampWIB()
 }
 
   const {data,error} = await window.supabaseClient.rpc(
@@ -560,9 +546,10 @@ try{
   if(!items.length){alert("Pilih barang dulu");return}
   let pending = null
   try { pending = JSON.parse(localStorage.getItem("STOK.PENDING_ORDER") || "null") } catch(e) {}
-  const orderId = pending?.id || ((window.crypto && crypto.randomUUID) ? crypto.randomUUID() : TitipanShared.uid())
-  const requestItems = pending?.items || items
-  const requestText = pending?.textLines || textLines
+  const samePending=pending && JSON.stringify(pending.items||[])===JSON.stringify(items)
+  const orderId=samePending?pending.id:((window.crypto&&crypto.randomUUID)?crypto.randomUUID():TitipanShared.uid())
+  const requestItems=items
+  const requestText=textLines
   localStorage.setItem("STOK.PENDING_ORDER",JSON.stringify({id:orderId,items:requestItems,textLines:requestText}))
   const {data,error}=await window.supabaseClient.rpc("stok_proses_pesanan",{p_order_id:orderId,p_items:requestItems})
   if(error) throw error
@@ -598,8 +585,9 @@ try{
   if(!items.length){alert("Pilih barang dulu");return}
   let pending = null
   try { pending = JSON.parse(localStorage.getItem("STOK.PENDING_RESTOCK") || "null") } catch(e) {}
-  const batchId=pending?.id || ((window.crypto&&crypto.randomUUID)?crypto.randomUUID():TitipanShared.uid())
-  const requestItems=pending?.items || items
+  const samePending=pending && JSON.stringify(pending.items||[])===JSON.stringify(items)
+  const batchId=samePending?pending.id:((window.crypto&&crypto.randomUUID)?crypto.randomUUID():TitipanShared.uid())
+  const requestItems=items
   localStorage.setItem("STOK.PENDING_RESTOCK",JSON.stringify({id:batchId,items:requestItems}))
   const {data,error}=await window.supabaseClient.rpc("stok_tambah_manual_batch",{p_batch_id:batchId,p_items:requestItems})
   if(error) throw error

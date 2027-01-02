@@ -47,33 +47,9 @@ async function showDashboardHistory(type){
 
   content.innerHTML = "Loading..."
 
-  let today = nowWIB()
-
-  let start,end
-
-  if(!window.isCustom || window.selectedDates.length===0){
-
-    start = new Date(today)
-    start.setHours(0,0,0,0)
-
-    end = new Date(today)
-    end.setHours(23,59,59,999)
-
-  }else{
-
-    start = new Date(window.selectedDates[0])
-    start.setHours(0,0,0,0)
-
-    end = new Date(
-      window.selectedDates[1] ||
-      window.selectedDates[0]
-    )
-
-    end.setHours(23,59,59,999)
-  }
-
-  const startISO = start.toISOString()
-  const endISO = end.toISOString()
+  const selected=window.isCustom&&window.selectedDates.length>0
+  const startISO=window.dashboardShared.wibDateBoundary(selected?window.selectedDates[0]:new Date(),false,selected)
+  const endISO=window.dashboardShared.wibDateBoundary(selected?(window.selectedDates[1]||window.selectedDates[0]):new Date(),true,selected)
 
   let data = []
 
@@ -83,7 +59,7 @@ async function showDashboardHistory(type){
 
     titleEl.innerText = "Riwayat Parkir"
 
-    const { data: parkir } =
+    const { data: parkir, error: parkirError } =
     await window.supabaseClient
     .from("parkir_history")
     .select(`
@@ -98,6 +74,11 @@ async function showDashboardHistory(type){
       ascending:false
     })
 
+    if(parkirError){
+      console.error("Gagal memuat riwayat parkir:",parkirError)
+      content.innerHTML = "Gagal mengambil riwayat parkir"
+      return
+    }
     data = parkir || []
 
     renderHistoryTable({
@@ -261,8 +242,8 @@ async function showDashboardHistory(type){
       dateKey:"created_at",
       columns:[
         "Nama",
-        "Total",
         type==="stok-income" ? "Terjual" : "Direstok",
+        "Total",
         "Waktu"
       ],
 
