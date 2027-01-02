@@ -1235,7 +1235,7 @@ window.TitipanCore = {
         "Hapus barang titipan ini?\n\n" +
         `${item.nama_item}\n` +
         `${item.nama_penitip}\n\n` +
-        "Riwayat transaksi tetap disimpan sebagai arsip."
+        "Perhatian: saat ini, riwayat transaksi yang terhubung dapat ikut terhapus."
       )
 
     if (!ok) return

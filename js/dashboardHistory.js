@@ -51,6 +51,18 @@ async function showDashboardHistory(type){
   const startISO=window.dashboardShared.wibDateBoundary(selected?window.selectedDates[0]:new Date(),false,selected)
   const endISO=window.dashboardShared.wibDateBoundary(selected?(window.selectedDates[1]||window.selectedDates[0]):new Date(),true,selected)
 
+  async function fetchHistoryPages(buildQuery){
+    const rows=[]
+    const pageSize=1000
+    for(let offset=0;;offset+=pageSize){
+      const {data,error}=await buildQuery().range(offset,offset+pageSize-1)
+      if(error)return {data:null,error}
+      rows.push(...(data||[]))
+      if(!data||data.length<pageSize)break
+    }
+    return {data:rows,error:null}
+  }
+
   let data = []
 
   /* ===== PARKIR ===== */
@@ -59,20 +71,13 @@ async function showDashboardHistory(type){
 
     titleEl.innerText = "Riwayat Parkir"
 
-    const { data: parkir, error: parkirError } =
-    await window.supabaseClient
-    .from("parkir_history")
-    .select(`
-      kode,
-      total_bayar,
-      checkin_at,
-      checkout_at
-    `)
-    .gte("checkout_at",startISO)
-    .lte("checkout_at",endISO)
-    .order("checkout_at",{
-      ascending:false
-    })
+    const { data: parkir, error: parkirError } = await fetchHistoryPages(() =>
+      window.supabaseClient.from("parkir_history")
+        .select("kode,total_bayar,checkin_at,checkout_at")
+        .gte("checkout_at",startISO)
+        .lte("checkout_at",endISO)
+        .order("checkout_at",{ascending:false})
+    )
 
     if(parkirError){
       console.error("Gagal memuat riwayat parkir:",parkirError)
