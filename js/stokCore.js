@@ -81,21 +81,12 @@ let masuk=0
 let keluar=0
 
 ;(data||[]).forEach(i=>{
-let t=new Date(i.created_at)
-
-if(!this.sameDay(now,new Date(t.toLocaleString("en-US",{timeZone:"Asia/Jakarta"})))) return
-
-if(i.jenis==="jual") masuk+=Number(i.total||0)
-if(i.jenis==="pesan") keluar+=Number(i.total||0)
+  if(i.jenis==="jual") masuk+=Number(i.total||0)
+  if(i.jenis==="pesan") keluar+=Number(i.total||0)
 })
 
-STOK.LOG_HARI_INI = (data||[]).filter(i=>{
-  let t = new Date(i.created_at)
-  return this.sameDay(
-    now,
-    new Date(t.toLocaleString("en-US",{timeZone:"Asia/Jakarta"}))
-  )
-})
+// Query range above already selects the WIB calendar day.
+STOK.LOG_HARI_INI = data || []
 
 pendapatan.innerText=this.rupiah(masuk)
 pengeluaran.innerText=this.rupiah(keluar)
